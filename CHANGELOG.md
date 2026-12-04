@@ -2,6 +2,12 @@
 
 All notable changes to ClevoTune. Versions follow [Semantic Versioning](https://semver.org/).
 
+## v1.8.0
+- **Auto updater** in Settings → ClevoTune updates. It checks this project's GitHub releases, shows the installed and the latest version, and installs an update with one click: the download is checked against the release's SHA-256 checksum, size and file type, the new version replaces the current file (a versioned file name such as `ClevoTune.v1.8.0.exe` is renamed to the new version), and ClevoTune restarts in the same mode (window or tray). If the file cannot be replaced, the previous version restarts instead. During the restart the fans run on the EC for a few seconds.
+- **Check for updates on launch** (tick box, on by default): checks shortly after start and every 12 hours while running, and shows a tray notification once per new version.
+- **Install updates automatically** (tick box, off by default): installs a new version as soon as the check finds it.
+- Release notes button opens the release page.
+
 ## v1.7.2
 Fan safety hardening after a multi-model code review (no new features, no change to your curves or profiles).
 - **Fan watchdog:** if fan control stops for 15 s while a fan is forced (frozen window, stuck operation), the fans are handed back to the EC so its own thermal table takes over. Control resumes on its own when the loop runs again.
