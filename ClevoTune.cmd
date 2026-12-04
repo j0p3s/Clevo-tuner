@@ -15,7 +15,7 @@ exit /b
 # https://github.com/j0p3s/Clevo-tuner
 $ErrorActionPreference = 'Stop'
 $AppName    = 'ClevoTune'
-$AppVersion = '1.7.2'
+$AppVersion = '1.8.0'
 
 $Self = $env:CT_SELF
 if (-not $Self) { $Self = $PSCommandPath }
@@ -301,6 +301,36 @@ Fan {0}: repeated EC errors → EC auto for 30 s	Ventoinha {0}: erros repetidos 
 Fan {0}: could not return it to the EC	Ventoinha {0}: não foi possível devolvê-la ao EC	Ventilateur {0} : impossible de le rendre à l'EC	Ventilador {0}: no se pudo devolver al EC	Lüfter {0}: Rückgabe an den EC fehlgeschlagen	Ventola {0}: impossibile restituirla all'EC
 Warning: a fan did not confirm the return to the EC	Aviso: uma ventoinha não confirmou o regresso ao EC	Attention : un ventilateur n'a pas confirmé le retour à l'EC	Aviso: un ventilador no confirmó la vuelta al EC	Warnung: Ein Lüfter hat die Rückgabe an den EC nicht bestätigt	Attenzione: una ventola non ha confermato il ritorno all'EC
 Fan loop keeps failing: fans returned to the EC	O ciclo das ventoinhas continua a falhar: devolvidas ao EC	La boucle des ventilateurs échoue : rendus à l'EC	El ciclo de ventiladores sigue fallando: devueltos al EC	Lüfterschleife schlägt wiederholt fehl: Lüfter an den EC zurückgegeben	Il ciclo ventole continua a fallire: restituite all'EC
+CLEVOTUNE UPDATES	ATUALIZAÇÕES DO CLEVOTUNE	MISES À JOUR DE CLEVOTUNE	ACTUALIZACIONES DE CLEVOTUNE	CLEVOTUNE-UPDATES	AGGIORNAMENTI DI CLEVOTUNE
+Check for updates	Procurar atualizações	Rechercher des mises à jour	Buscar actualizaciones	Nach Updates suchen	Cerca aggiornamenti
+Install update	Instalar atualização	Installer la mise à jour	Instalar actualización	Update installieren	Installa aggiornamento
+Install {0}	Instalar {0}	Installer {0}	Instalar {0}	{0} installieren	Installa {0}
+Release notes	Notas da versão	Notes de version	Notas de la versión	Versionshinweise	Note di rilascio
+Check for updates on launch (and every 12 hours while running)	Procurar atualizações ao iniciar (e a cada 12 horas em execução)	Rechercher des mises à jour au lancement (et toutes les 12 heures)	Buscar actualizaciones al iniciar (y cada 12 horas en ejecución)	Beim Start nach Updates suchen (und alle 12 Stunden im Betrieb)	Cerca aggiornamenti all'avvio (e ogni 12 ore durante l'uso)
+Install updates automatically	Instalar atualizações automaticamente	Installer les mises à jour automatiquement	Instalar actualizaciones automáticamente	Updates automatisch installieren	Installa aggiornamenti automaticamente
+Updates come from the ClevoTune releases on GitHub (on launch and every 12 hours, when enabled). The download is verified against the release checksum, the new version replaces this file and ClevoTune restarts. During the restart the fans run on the EC for a few seconds.	As atualizações vêm das versões do ClevoTune no GitHub (ao iniciar e a cada 12 horas, se ativado). A transferência é verificada com o checksum da versão, a nova versão substitui este ficheiro e o ClevoTune reinicia. Durante o reinício as ventoinhas ficam com o EC durante alguns segundos.	Les mises à jour proviennent des versions de ClevoTune sur GitHub (au lancement et toutes les 12 heures, si activé). Le téléchargement est vérifié avec la somme de contrôle de la version, la nouvelle version remplace ce fichier et ClevoTune redémarre. Pendant le redémarrage, les ventilateurs sont gérés par l'EC quelques secondes.	Las actualizaciones vienen de las versiones de ClevoTune en GitHub (al iniciar y cada 12 horas, si está activado). La descarga se verifica con la suma de comprobación de la versión, la nueva versión sustituye este archivo y ClevoTune se reinicia. Durante el reinicio los ventiladores los controla el EC unos segundos.	Updates kommen aus den ClevoTune-Releases auf GitHub (beim Start und alle 12 Stunden, falls aktiviert). Der Download wird mit der Prüfsumme des Releases geprüft, die neue Version ersetzt diese Datei und ClevoTune startet neu. Während des Neustarts steuert der EC die Lüfter für einige Sekunden.	Gli aggiornamenti provengono dalle release di ClevoTune su GitHub (all'avvio e ogni 12 ore, se attivo). Il download è verificato con il checksum della release, la nuova versione sostituisce questo file e ClevoTune si riavvia. Durante il riavvio le ventole sono gestite dall'EC per alcuni secondi.
+Install ClevoTune {0} now?`n`nClevoTune will close and restart. The fans run on the EC for a few seconds.	Instalar o ClevoTune {0} agora?`n`nO ClevoTune vai fechar e reiniciar. As ventoinhas ficam com o EC durante alguns segundos.	Installer ClevoTune {0} maintenant ?`n`nClevoTune va se fermer et redémarrer. Les ventilateurs sont gérés par l'EC quelques secondes.	¿Instalar ClevoTune {0} ahora?`n`nClevoTune se cerrará y se reiniciará. Los ventiladores los controla el EC unos segundos.	ClevoTune {0} jetzt installieren?`n`nClevoTune wird beendet und neu gestartet. Der EC steuert die Lüfter für einige Sekunden.	Installare ClevoTune {0} ora?`n`nClevoTune si chiuderà e si riavvierà. Le ventole sono gestite dall'EC per alcuni secondi.
+Checking ClevoTune updates…	A procurar atualizações do ClevoTune…	Recherche de mises à jour de ClevoTune…	Buscando actualizaciones de ClevoTune…	Suche nach ClevoTune-Updates…	Ricerca aggiornamenti di ClevoTune…
+ClevoTune is up to date ({0})	O ClevoTune está atualizado ({0})	ClevoTune est à jour ({0})	ClevoTune está actualizado ({0})	ClevoTune ist aktuell ({0})	ClevoTune è aggiornato ({0})
+ClevoTune is up to date	O ClevoTune está atualizado	ClevoTune est à jour	ClevoTune está actualizado	ClevoTune ist aktuell	ClevoTune è aggiornato
+ClevoTune update available: {0} (installed {1})	Atualização do ClevoTune disponível: {0} (instalada {1})	Mise à jour de ClevoTune disponible : {0} (installée {1})	Actualización de ClevoTune disponible: {0} (instalada {1})	ClevoTune-Update verfügbar: {0} (installiert {1})	Aggiornamento di ClevoTune disponibile: {0} (installata {1})
+ClevoTune update check failed: {0}	Falha ao procurar atualizações do ClevoTune: {0}	Échec de la recherche de mises à jour de ClevoTune : {0}	Error al buscar actualizaciones de ClevoTune: {0}	ClevoTune-Updateprüfung fehlgeschlagen: {0}	Ricerca aggiornamenti di ClevoTune non riuscita: {0}
+ClevoTune update failed: {0}	Falha na atualização do ClevoTune: {0}	Échec de la mise à jour de ClevoTune : {0}	Error al actualizar ClevoTune: {0}	ClevoTune-Update fehlgeschlagen: {0}	Aggiornamento di ClevoTune non riuscito: {0}
+ClevoTune {0} is available. Open Settings to install it.	O ClevoTune {0} está disponível. Abre as Definições para o instalar.	ClevoTune {0} est disponible. Ouvrez les Paramètres pour l'installer.	ClevoTune {0} está disponible. Abre Ajustes para instalarlo.	ClevoTune {0} ist verfügbar. Zum Installieren die Einstellungen öffnen.	ClevoTune {0} è disponibile. Apri le Impostazioni per installarlo.
+Downloading ClevoTune {0}…	A transferir o ClevoTune {0}…	Téléchargement de ClevoTune {0}…	Descargando ClevoTune {0}…	ClevoTune {0} wird heruntergeladen…	Download di ClevoTune {0}…
+Installed version: {0}	Versão instalada: {0}	Version installée : {0}	Versión instalada: {0}	Installierte Version: {0}	Versione installata: {0}
+Installing ClevoTune {0}: restarting…	A instalar o ClevoTune {0}: a reiniciar…	Installation de ClevoTune {0} : redémarrage…	Instalando ClevoTune {0}: reiniciando…	ClevoTune {0} wird installiert: Neustart…	Installazione di ClevoTune {0}: riavvio…
+Last check: {0}	Última verificação: {0}	Dernière vérification : {0}	Última comprobación: {0}	Letzte Prüfung: {0}	Ultimo controllo: {0}
+Update available: {0}	Atualização disponível: {0}	Mise à jour disponible : {0}	Actualización disponible: {0}	Update verfügbar: {0}	Aggiornamento disponibile: {0}
+Update {0} has no file for this edition; use the release page	A atualização {0} não tem ficheiro para esta edição; usa a página da versão	La mise à jour {0} n'a pas de fichier pour cette édition ; utilisez la page de la version	La actualización {0} no tiene archivo para esta edición; usa la página de la versión	Update {0} hat keine Datei für diese Edition; bitte die Release-Seite verwenden	L'aggiornamento {0} non ha un file per questa edizione; usa la pagina della release
+Update: the release has no checksum; size and file type were checked	Atualização: a versão não tem checksum; foram verificados o tamanho e o tipo de ficheiro	Mise à jour : la version n'a pas de somme de contrôle ; taille et type de fichier vérifiés	Actualización: la versión no tiene suma de comprobación; se verificaron el tamaño y el tipo de archivo	Update: Das Release hat keine Prüfsumme; Größe und Dateityp wurden geprüft	Aggiornamento: la release non ha checksum; dimensione e tipo di file verificati
+administrator rights are needed to update	são necessários direitos de administrador para atualizar	des droits administrateur sont nécessaires pour mettre à jour	se necesitan derechos de administrador para actualizar	für das Update sind Administratorrechte nötig	servono i diritti di amministratore per aggiornare
+checksum mismatch: the download is damaged or was changed	checksum diferente: a transferência está danificada ou foi alterada	somme de contrôle différente : le téléchargement est endommagé ou a été modifié	la suma de comprobación no coincide: la descarga está dañada o fue modificada	Prüfsumme stimmt nicht: Der Download ist beschädigt oder wurde verändert	checksum non corrispondente: il download è danneggiato o modificato
+download size mismatch ({0} of {1} bytes)	tamanho da transferência incorreto ({0} de {1} bytes)	taille de téléchargement incorrecte ({0} sur {1} octets)	tamaño de descarga incorrecto ({0} de {1} bytes)	Downloadgröße stimmt nicht ({0} von {1} Bytes)	dimensione del download errata ({0} di {1} byte)
+the downloaded file is not a ClevoTune program	o ficheiro transferido não é um programa ClevoTune	le fichier téléchargé n'est pas un programme ClevoTune	el archivo descargado no es un programa de ClevoTune	die heruntergeladene Datei ist kein ClevoTune-Programm	il file scaricato non è un programma ClevoTune
+the release has no file for this edition	a versão não tem ficheiro para esta edição	la version n'a pas de fichier pour cette édition	la versión no tiene archivo para esta edición	das Release hat keine Datei für diese Edition	la release non ha un file per questa edizione
+unexpected download size: {0}	tamanho de transferência inesperado: {0}	taille de téléchargement inattendue : {0}	tamaño de descarga inesperado: {0}	unerwartete Downloadgröße: {0}	dimensione del download inattesa: {0}
+unexpected release tag: {0}	etiqueta de versão inesperada: {0}	étiquette de version inattendue : {0}	etiqueta de versión inesperada: {0}	unerwartetes Release-Tag: {0}	tag di release inattesa: {0}
 Fans returned to the EC	Ventoinhas devolvidas ao EC	Ventilateurs rendus à l'EC	Ventiladores devueltos al EC	Lüfter an den EC zurückgegeben	Ventole restituite all'EC
 Unexpected error: {0}	Erro inesperado: {0}	Erreur inattendue : {0}	Error inesperado: {0}	Unerwarteter Fehler: {0}	Errore imprevisto: {0}
 userfancurve.cfg ignored: {0}	userfancurve.cfg ignorado: {0}	userfancurve.cfg ignoré : {0}	userfancurve.cfg ignorado: {0}	userfancurve.cfg ignoriert: {0}	userfancurve.cfg ignorato: {0}
@@ -1727,6 +1757,10 @@ function New-DefaultConfig {
         powerLocked = ''
         mvoltPath   = ''
         mvoltChecked = ''
+        updateCheck   = $true
+        updateInstall = $false
+        updateChecked = ''
+        updateNotified = ''
         powerMax    = ''
         lastVolt    = 0
         lang        = 'auto'
@@ -2876,6 +2910,20 @@ $Xaml = @'
                       <Button x:Name="BtnMVoltTask" Style="{StaticResource Btn}" Content="Disable mVolt+ startup task" Margin="0,0,10,8"/>
                     </WrapPanel>
                     <TextBlock Text="mVolt+ (by b00nz) is kept in a mVolt+ folder next to ClevoTune and updated automatically from its GitHub releases (checked at most every 12 hours). ClevoTune runs it through its command line for the power limit when the NVIDIA driver blocks it, and for the core voltage offset." Style="{StaticResource Small}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                  </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Panel}" Margin="0,18,0,0">
+                  <StackPanel>
+                    <TextBlock Text="CLEVOTUNE UPDATES" Style="{StaticResource Caption}" Margin="0,0,0,12"/>
+                    <TextBlock x:Name="TxtUpdate" Text="" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                    <WrapPanel>
+                      <Button x:Name="BtnUpdCheck" Style="{StaticResource Btn}" Content="Check for updates" Margin="0,0,10,8"/>
+                      <Button x:Name="BtnUpdInstall" Style="{StaticResource BtnPrimary}" Content="Install update" Margin="0,0,10,8" IsEnabled="False"/>
+                      <Button x:Name="BtnUpdNotes" Style="{StaticResource Btn}" Content="Release notes" Margin="0,0,10,8"/>
+                    </WrapPanel>
+                    <CheckBox x:Name="ChkUpdAuto" Content="Check for updates on launch (and every 12 hours while running)" Margin="0,6,0,10"/>
+                    <CheckBox x:Name="ChkUpdInstall" Content="Install updates automatically" Margin="0,0,0,6"/>
+                    <TextBlock Text="Updates come from the ClevoTune releases on GitHub (on launch and every 12 hours, when enabled). The download is verified against the release checksum, the new version replaces this file and ClevoTune restarts. During the restart the fans run on the EC for a few seconds." Style="{StaticResource Small}" TextWrapping="Wrap" Margin="0,4,0,0"/>
                   </StackPanel>
                 </Border>
                 <Border Style="{StaticResource Panel}" Margin="0,18,0,0">
@@ -4398,6 +4446,197 @@ function Exit-App {
     $app.Shutdown()
 }
 
+# ---------------------------------------------------------------- self update (GitHub releases)
+$UpdateRepo = 'j0p3s/Clevo-tuner'
+$script:UpdateRel = $null
+
+function Get-AppRelease {
+    $r = Get-ResponsiveWeb "https://api.github.com/repos/$UpdateRepo/releases/latest" '' 20000
+    $rel = $r.Content | ConvertFrom-Json
+    $tag = [string]$rel.tag_name
+    $ver = $null
+    if (-not [version]::TryParse($tag.TrimStart('v', 'V'), [ref]$ver)) { throw ((T 'unexpected release tag: {0}') -f $tag) }
+    $ext = $(if ($env:CT_EXE -eq '1') { '.exe' } else { '.cmd' })
+    $asset = @($rel.assets | Where-Object { $_.name -like 'ClevoTune*' -and $_.name.EndsWith($ext, [StringComparison]::OrdinalIgnoreCase) }) | Select-Object -First 1
+    return @{ Tag = $tag; Version = $ver; Asset = $asset; Url = [string]$rel.html_url }
+}
+
+function Test-NewerRelease($rel) {
+    return ($rel -and $rel.Version -gt [version]$AppVersion)
+}
+
+function Update-UpdateUi {
+    $rel = $script:UpdateRel
+    $line = (T 'Installed version: {0}') -f $AppVersion
+    if ($script:Cfg.updateChecked) {
+        $when = $script:Cfg.updateChecked
+        try { $when = [DateTime]::Parse([string]$script:Cfg.updateChecked, [Globalization.CultureInfo]::InvariantCulture).ToString('g') } catch { }
+        $line += "`n" + ((T 'Last check: {0}') -f $when)
+    }
+    if (Test-NewerRelease $rel) {
+        if ($rel.Asset) { $line += "`n" + ((T 'Update available: {0}') -f $rel.Tag) }
+        else { $line += "`n" + ((T 'Update {0} has no file for this edition; use the release page') -f $rel.Tag) }
+    } elseif ($rel) { $line += "`n" + (T 'ClevoTune is up to date') }
+    $ui.TxtUpdate.Text = $line
+    $ui.BtnUpdInstall.IsEnabled = [bool]((Test-NewerRelease $rel) -and $rel.Asset -and $IsAdmin)
+    $ui.BtnUpdInstall.Content = $(if (Test-NewerRelease $rel) { (T 'Install {0}') -f $rel.Tag } else { T 'Install update' })
+}
+
+# returns the release when a newer one exists, else $null
+function Invoke-UpdateCheck([bool]$manual) {
+    try {
+        $rel = Get-AppRelease
+        $script:UpdateRel = $rel
+        $script:Cfg.updateChecked = (Get-Date).ToString('s', [Globalization.CultureInfo]::InvariantCulture)
+        $script:Dirty = $true
+        if (Test-NewerRelease $rel) {
+            if ($manual -or $script:Cfg.updateNotified -ne $rel.Tag) { Log ((T 'ClevoTune update available: {0} (installed {1})') -f $rel.Tag, $AppVersion) }
+            return $rel
+        }
+        if ($manual) { Log ((T 'ClevoTune is up to date ({0})') -f $AppVersion) }
+        return $null
+    } catch {
+        if ($script:Exiting) { throw }
+        Log ((T 'ClevoTune update check failed: {0}') -f $_.Exception.Message)
+        return $null
+    } finally { if (-not $script:Exiting) { Update-UpdateUi } }
+}
+
+function Get-LauncherPids {
+    $ids = @($PID)
+    try {
+        $me = Get-CimInstance Win32_Process -Filter "ProcessId=$PID" -ErrorAction Stop
+        $parent = Get-CimInstance Win32_Process -Filter "ProcessId=$($me.ParentProcessId)" -ErrorAction Stop
+        # the .exe launcher or the elevated cmd.exe wait for this process; a scheduled task does not
+        if ($parent -and (($parent.ExecutablePath -and $parent.ExecutablePath -ieq $Self) -or $parent.Name -ieq 'cmd.exe')) { $ids += [int]$parent.ProcessId }
+    } catch { }
+    return $ids
+}
+
+function Install-AppUpdate($rel) {
+    if (-not $IsAdmin) { throw (T 'administrator rights are needed to update') }
+    $a = $rel.Asset
+    if (-not $a) { throw (T 'the release has no file for this edition') }
+    if ([long]$a.size -le 0 -or [long]$a.size -gt 100MB) { throw ((T 'unexpected download size: {0}') -f $a.size) }
+    $newVer = $rel.Tag.TrimStart('v', 'V')
+    $leaf = Split-Path -Leaf $Self
+    $newLeaf = $(if ($leaf.Contains($AppVersion)) { $leaf.Replace($AppVersion, $newVer) } else { $leaf })
+    $final = Join-Path $SelfDir $newLeaf
+    $tmp = $final + '.download'
+    Show-Splash ((T 'Downloading ClevoTune {0}…') -f $rel.Tag)
+    try {
+        if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force }
+        Invoke-Download ([string]$a.browser_download_url) $tmp
+        $len = (Get-Item -LiteralPath $tmp).Length
+        if ($len -ne [long]$a.size) { throw ((T 'download size mismatch ({0} of {1} bytes)') -f $len, $a.size) }
+        $digest = [string]$a.digest
+        if ($digest -match '^sha256:([0-9a-fA-F]{64})$') {
+            $want = $Matches[1]
+            $got = (Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash
+            if ($got -ne $want.ToUpperInvariant()) { throw (T 'checksum mismatch: the download is damaged or was changed') }
+        } else { Log (T 'Update: the release has no checksum; size and file type were checked') }
+        $head = New-Object byte[] 4
+        $fs = [IO.File]::OpenRead($tmp); try { [void]$fs.Read($head, 0, 4) } finally { $fs.Dispose() }
+        $isExe = ($head[0] -eq 0x4D -and $head[1] -eq 0x5A)
+        $isCmd = ([Text.Encoding]::ASCII.GetString($head, 0, 3) -eq '<# ')
+        if (($env:CT_EXE -eq '1' -and -not $isExe) -or ($env:CT_EXE -ne '1' -and -not $isCmd)) { throw (T 'the downloaded file is not a ClevoTune program') }
+    } catch {
+        try { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue } catch { }
+        throw
+    } finally { Close-Splash }
+
+    $q = { param($v) "'" + ([string]$v).Replace("'", "''") + "'" }
+    $pids = (Get-LauncherPids) -join ','
+    $startArgs = $(if ($TrayStart -or -not $win.IsVisible) { '/tray' } else { '' })
+    $helper = Join-Path $CacheDir ('update-' + [guid]::NewGuid().ToString('N') + '.ps1')
+    $script = @"
+`$ErrorActionPreference = 'Continue'
+`$old = $(& $q $Self); `$tmp = $(& $q $tmp); `$final = $(& $q $final); `$startArgs = $(& $q $startArgs)
+`$log = $(& $q $LogPath)
+function Note([string]`$m) { try { Add-Content -LiteralPath `$log -Value ((Get-Date).ToString('yyyy-MM-dd HH:mm:ss') + '  Update: ' + `$m) -Encoding UTF8 } catch { } }
+foreach (`$id in @($pids)) { try { [void](Get-Process -Id `$id -ErrorAction Stop).WaitForExit(90000) } catch { } }
+Start-Sleep -Milliseconds 700
+`$bak = `$old + '.old'
+`$ok = `$false
+for (`$i = 0; `$i -lt 30 -and -not `$ok; `$i++) {
+    try {
+        if (`$old -ieq `$final -and (Test-Path -LiteralPath `$old)) { Move-Item -LiteralPath `$old -Destination `$bak -Force -ErrorAction Stop }
+        Move-Item -LiteralPath `$tmp -Destination `$final -Force -ErrorAction Stop
+        `$ok = `$true
+    } catch { Start-Sleep -Milliseconds 500 }
+}
+if (`$ok) {
+    if (`$old -ine `$final) { Remove-Item -LiteralPath `$old -Force -ErrorAction SilentlyContinue }
+    Remove-Item -LiteralPath `$bak -Force -ErrorAction SilentlyContinue
+    Note ('installed ' + `$final)
+    `$run = `$final
+} else {
+    if ((Test-Path -LiteralPath `$bak) -and -not (Test-Path -LiteralPath `$old)) { Move-Item -LiteralPath `$bak -Destination `$old -Force -ErrorAction SilentlyContinue }
+    Remove-Item -LiteralPath `$tmp -Force -ErrorAction SilentlyContinue
+    Note 'could not replace the program file; restarting the previous version'
+    `$run = `$old
+}
+`$p = @{ FilePath = `$run; WorkingDirectory = (Split-Path -Parent `$run) }
+if (`$startArgs) { `$p.ArgumentList = `$startArgs }
+try { Start-Process @p } catch { Note ('restart failed: ' + `$_.Exception.Message) }
+Remove-Item -LiteralPath `$PSCommandPath -Force -ErrorAction SilentlyContinue
+"@
+    [IO.File]::WriteAllText($helper, $script, (New-Object Text.UTF8Encoding($true)))
+    $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    Start-Process -FilePath $ps -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ('"' + $helper + '"')) -WindowStyle Hidden | Out-Null
+    Log ((T 'Installing ClevoTune {0}: restarting…') -f $rel.Tag)
+    Exit-App
+}
+
+function Start-AppUpdate($rel) {
+    Invoke-UiOperation {
+        try { Install-AppUpdate $rel }
+        catch {
+            if ($script:Exiting) { return }
+            Log ((T 'ClevoTune update failed: {0}') -f $_.Exception.Message)
+            Set-Status ((T 'ClevoTune update failed: {0}') -f $_.Exception.Message) $Red
+        }
+    }
+}
+
+function Invoke-AutoUpdate([bool]$launch) {
+    if ($script:Exiting -or $script:OperationBusy -or -not $script:Cfg.updateCheck) { return }
+    if (-not $launch -and $script:Cfg.updateChecked) {
+        try { if (((Get-Date) - [DateTime]::Parse([string]$script:Cfg.updateChecked, [Globalization.CultureInfo]::InvariantCulture)).TotalHours -lt 12) { return } } catch { }
+    }
+    $rel = Invoke-UpdateCheck $false
+    if (-not $rel -or $script:Exiting) { return }
+    if ($script:Cfg.updateInstall -and $rel.Asset -and $IsAdmin) { Start-AppUpdate $rel; return }
+    if ($script:Cfg.updateNotified -ne $rel.Tag) {
+        $script:Cfg.updateNotified = $rel.Tag; $script:Dirty = $true
+        try { $script:Tray.ShowBalloonTip(6000, 'ClevoTune', ((T 'ClevoTune {0} is available. Open Settings to install it.') -f $rel.Tag), [System.Windows.Forms.ToolTipIcon]::Info) } catch { }
+    }
+}
+
+$ui.BtnUpdCheck.Add_Click({ Invoke-UiOperation {
+    $win.Cursor = [System.Windows.Input.Cursors]::Wait
+    try {
+        Set-Status (T 'Checking ClevoTune updates…') $Yellow
+        Pump-Ui
+        $rel = Invoke-UpdateCheck $true
+        if ($script:Exiting) { return }
+        Save-Config
+        if ($rel) { Set-Status ((T 'Update available: {0}') -f $rel.Tag) $Yellow } else { Set-Status (T 'Ready') $Green }
+    } finally { $win.Cursor = $null }
+} })
+$ui.BtnUpdInstall.Add_Click({
+    $rel = $script:UpdateRel
+    if (-not (Test-NewerRelease $rel)) { return }
+    $r = [System.Windows.MessageBox]::Show(((T "Install ClevoTune {0} now?`n`nClevoTune will close and restart. The fans run on the EC for a few seconds.") -f $rel.Tag), $AppName, 'YesNo', 'Question')
+    if ($r -eq 'Yes') { Start-AppUpdate $rel }
+})
+$ui.BtnUpdNotes.Add_Click({
+    $u = $(if ($script:UpdateRel -and $script:UpdateRel.Url) { $script:UpdateRel.Url } else { "https://github.com/$UpdateRepo/releases" })
+    Start-Process $u
+})
+$ui.ChkUpdAuto.Add_Click({ $script:Cfg.updateCheck = [bool]$ui.ChkUpdAuto.IsChecked; $ui.ChkUpdInstall.IsEnabled = [bool]$ui.ChkUpdAuto.IsChecked; $script:Dirty = $true })
+$ui.ChkUpdInstall.Add_Click({ $script:Cfg.updateInstall = [bool]$ui.ChkUpdInstall.IsChecked; $script:Dirty = $true })
+
 $app.Add_SessionEnding({ $script:Exiting = $true; $script:Timer.Stop(); try { [void]$script:Hw.ReleaseAll() } catch { }; Save-Config })
 $app.Add_DispatcherUnhandledException({ param($sender, $e) Log ((T 'Unexpected error: {0}') -f $e.Exception.Message); $e.Handled = $true })
 
@@ -4460,6 +4699,10 @@ if ([string]$script:Cfg.lang -and [string]$script:Cfg.lang -ne 'auto') {
 $ui.CmbLang.SelectedIndex = [Math]::Max(0, $li)
 $ui.BtnLog.Content = (T 'Log ▴')
 $ui.ChkCloseTray.IsChecked = [bool]$script:Cfg.closeToTray
+$ui.ChkUpdAuto.IsChecked = [bool]$script:Cfg.updateCheck
+$ui.ChkUpdInstall.IsChecked = [bool]$script:Cfg.updateInstall
+$ui.ChkUpdInstall.IsEnabled = [bool]$script:Cfg.updateCheck
+Update-UpdateUi
 $ui.CmbInterval.SelectedIndex = [Math]::Max(0, [array]::IndexOf([int[]]@(500, 1000, 2000), [int]$script:Cfg.interval))
 $o = $script:Cfg.overlay
 $ui.ChkOverlay.IsChecked = [bool]$o.enabled; $ui.CmbOvlPos.SelectedIndex = [int]$o.pos
@@ -4519,4 +4762,15 @@ if ($startProfile) {
 
 $script:Timer.Start()
 if (-not $TrayStart) { $win.Show() }
+
+# update check: on launch (15 s after start, so startup is not delayed), then hourly; later checks run every 12 h
+$script:UpdLaunch = $true
+$script:UpdTimer = New-Object System.Windows.Threading.DispatcherTimer
+$script:UpdTimer.Interval = [TimeSpan]::FromSeconds(15)
+$script:UpdTimer.Add_Tick({
+    $script:UpdTimer.Interval = [TimeSpan]::FromHours(1)
+    $launch = $script:UpdLaunch; $script:UpdLaunch = $false
+    try { Invoke-AutoUpdate $launch } catch { Log "Update: $($_.Exception.Message)" }
+})
+$script:UpdTimer.Start()
 [void]$app.Run()

@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $AppName    = 'ClevoTune'
-$AppVersion = '1.7.2'
+$AppVersion = '1.8.0'
 
 $Self = $env:CT_SELF
 if (-not $Self) { $Self = $PSCommandPath }
@@ -295,6 +295,10 @@ function New-DefaultConfig {
         powerLocked = ''
         mvoltPath   = ''
         mvoltChecked = ''
+        updateCheck   = $true
+        updateInstall = $false
+        updateChecked = ''
+        updateNotified = ''
         powerMax    = ''
         lastVolt    = 0
         lang        = 'auto'
@@ -2255,6 +2259,197 @@ function Exit-App {
     $app.Shutdown()
 }
 
+# ---------------------------------------------------------------- self update (GitHub releases)
+$UpdateRepo = 'j0p3s/Clevo-tuner'
+$script:UpdateRel = $null
+
+function Get-AppRelease {
+    $r = Get-ResponsiveWeb "https://api.github.com/repos/$UpdateRepo/releases/latest" '' 20000
+    $rel = $r.Content | ConvertFrom-Json
+    $tag = [string]$rel.tag_name
+    $ver = $null
+    if (-not [version]::TryParse($tag.TrimStart('v', 'V'), [ref]$ver)) { throw ((T 'unexpected release tag: {0}') -f $tag) }
+    $ext = $(if ($env:CT_EXE -eq '1') { '.exe' } else { '.cmd' })
+    $asset = @($rel.assets | Where-Object { $_.name -like 'ClevoTune*' -and $_.name.EndsWith($ext, [StringComparison]::OrdinalIgnoreCase) }) | Select-Object -First 1
+    return @{ Tag = $tag; Version = $ver; Asset = $asset; Url = [string]$rel.html_url }
+}
+
+function Test-NewerRelease($rel) {
+    return ($rel -and $rel.Version -gt [version]$AppVersion)
+}
+
+function Update-UpdateUi {
+    $rel = $script:UpdateRel
+    $line = (T 'Installed version: {0}') -f $AppVersion
+    if ($script:Cfg.updateChecked) {
+        $when = $script:Cfg.updateChecked
+        try { $when = [DateTime]::Parse([string]$script:Cfg.updateChecked, [Globalization.CultureInfo]::InvariantCulture).ToString('g') } catch { }
+        $line += "`n" + ((T 'Last check: {0}') -f $when)
+    }
+    if (Test-NewerRelease $rel) {
+        if ($rel.Asset) { $line += "`n" + ((T 'Update available: {0}') -f $rel.Tag) }
+        else { $line += "`n" + ((T 'Update {0} has no file for this edition; use the release page') -f $rel.Tag) }
+    } elseif ($rel) { $line += "`n" + (T 'ClevoTune is up to date') }
+    $ui.TxtUpdate.Text = $line
+    $ui.BtnUpdInstall.IsEnabled = [bool]((Test-NewerRelease $rel) -and $rel.Asset -and $IsAdmin)
+    $ui.BtnUpdInstall.Content = $(if (Test-NewerRelease $rel) { (T 'Install {0}') -f $rel.Tag } else { T 'Install update' })
+}
+
+# returns the release when a newer one exists, else $null
+function Invoke-UpdateCheck([bool]$manual) {
+    try {
+        $rel = Get-AppRelease
+        $script:UpdateRel = $rel
+        $script:Cfg.updateChecked = (Get-Date).ToString('s', [Globalization.CultureInfo]::InvariantCulture)
+        $script:Dirty = $true
+        if (Test-NewerRelease $rel) {
+            if ($manual -or $script:Cfg.updateNotified -ne $rel.Tag) { Log ((T 'ClevoTune update available: {0} (installed {1})') -f $rel.Tag, $AppVersion) }
+            return $rel
+        }
+        if ($manual) { Log ((T 'ClevoTune is up to date ({0})') -f $AppVersion) }
+        return $null
+    } catch {
+        if ($script:Exiting) { throw }
+        Log ((T 'ClevoTune update check failed: {0}') -f $_.Exception.Message)
+        return $null
+    } finally { if (-not $script:Exiting) { Update-UpdateUi } }
+}
+
+function Get-LauncherPids {
+    $ids = @($PID)
+    try {
+        $me = Get-CimInstance Win32_Process -Filter "ProcessId=$PID" -ErrorAction Stop
+        $parent = Get-CimInstance Win32_Process -Filter "ProcessId=$($me.ParentProcessId)" -ErrorAction Stop
+        # the .exe launcher or the elevated cmd.exe wait for this process; a scheduled task does not
+        if ($parent -and (($parent.ExecutablePath -and $parent.ExecutablePath -ieq $Self) -or $parent.Name -ieq 'cmd.exe')) { $ids += [int]$parent.ProcessId }
+    } catch { }
+    return $ids
+}
+
+function Install-AppUpdate($rel) {
+    if (-not $IsAdmin) { throw (T 'administrator rights are needed to update') }
+    $a = $rel.Asset
+    if (-not $a) { throw (T 'the release has no file for this edition') }
+    if ([long]$a.size -le 0 -or [long]$a.size -gt 100MB) { throw ((T 'unexpected download size: {0}') -f $a.size) }
+    $newVer = $rel.Tag.TrimStart('v', 'V')
+    $leaf = Split-Path -Leaf $Self
+    $newLeaf = $(if ($leaf.Contains($AppVersion)) { $leaf.Replace($AppVersion, $newVer) } else { $leaf })
+    $final = Join-Path $SelfDir $newLeaf
+    $tmp = $final + '.download'
+    Show-Splash ((T 'Downloading ClevoTune {0}…') -f $rel.Tag)
+    try {
+        if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force }
+        Invoke-Download ([string]$a.browser_download_url) $tmp
+        $len = (Get-Item -LiteralPath $tmp).Length
+        if ($len -ne [long]$a.size) { throw ((T 'download size mismatch ({0} of {1} bytes)') -f $len, $a.size) }
+        $digest = [string]$a.digest
+        if ($digest -match '^sha256:([0-9a-fA-F]{64})$') {
+            $want = $Matches[1]
+            $got = (Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash
+            if ($got -ne $want.ToUpperInvariant()) { throw (T 'checksum mismatch: the download is damaged or was changed') }
+        } else { Log (T 'Update: the release has no checksum; size and file type were checked') }
+        $head = New-Object byte[] 4
+        $fs = [IO.File]::OpenRead($tmp); try { [void]$fs.Read($head, 0, 4) } finally { $fs.Dispose() }
+        $isExe = ($head[0] -eq 0x4D -and $head[1] -eq 0x5A)
+        $isCmd = ([Text.Encoding]::ASCII.GetString($head, 0, 3) -eq '<# ')
+        if (($env:CT_EXE -eq '1' -and -not $isExe) -or ($env:CT_EXE -ne '1' -and -not $isCmd)) { throw (T 'the downloaded file is not a ClevoTune program') }
+    } catch {
+        try { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue } catch { }
+        throw
+    } finally { Close-Splash }
+
+    $q = { param($v) "'" + ([string]$v).Replace("'", "''") + "'" }
+    $pids = (Get-LauncherPids) -join ','
+    $startArgs = $(if ($TrayStart -or -not $win.IsVisible) { '/tray' } else { '' })
+    $helper = Join-Path $CacheDir ('update-' + [guid]::NewGuid().ToString('N') + '.ps1')
+    $script = @"
+`$ErrorActionPreference = 'Continue'
+`$old = $(& $q $Self); `$tmp = $(& $q $tmp); `$final = $(& $q $final); `$startArgs = $(& $q $startArgs)
+`$log = $(& $q $LogPath)
+function Note([string]`$m) { try { Add-Content -LiteralPath `$log -Value ((Get-Date).ToString('yyyy-MM-dd HH:mm:ss') + '  Update: ' + `$m) -Encoding UTF8 } catch { } }
+foreach (`$id in @($pids)) { try { [void](Get-Process -Id `$id -ErrorAction Stop).WaitForExit(90000) } catch { } }
+Start-Sleep -Milliseconds 700
+`$bak = `$old + '.old'
+`$ok = `$false
+for (`$i = 0; `$i -lt 30 -and -not `$ok; `$i++) {
+    try {
+        if (`$old -ieq `$final -and (Test-Path -LiteralPath `$old)) { Move-Item -LiteralPath `$old -Destination `$bak -Force -ErrorAction Stop }
+        Move-Item -LiteralPath `$tmp -Destination `$final -Force -ErrorAction Stop
+        `$ok = `$true
+    } catch { Start-Sleep -Milliseconds 500 }
+}
+if (`$ok) {
+    if (`$old -ine `$final) { Remove-Item -LiteralPath `$old -Force -ErrorAction SilentlyContinue }
+    Remove-Item -LiteralPath `$bak -Force -ErrorAction SilentlyContinue
+    Note ('installed ' + `$final)
+    `$run = `$final
+} else {
+    if ((Test-Path -LiteralPath `$bak) -and -not (Test-Path -LiteralPath `$old)) { Move-Item -LiteralPath `$bak -Destination `$old -Force -ErrorAction SilentlyContinue }
+    Remove-Item -LiteralPath `$tmp -Force -ErrorAction SilentlyContinue
+    Note 'could not replace the program file; restarting the previous version'
+    `$run = `$old
+}
+`$p = @{ FilePath = `$run; WorkingDirectory = (Split-Path -Parent `$run) }
+if (`$startArgs) { `$p.ArgumentList = `$startArgs }
+try { Start-Process @p } catch { Note ('restart failed: ' + `$_.Exception.Message) }
+Remove-Item -LiteralPath `$PSCommandPath -Force -ErrorAction SilentlyContinue
+"@
+    [IO.File]::WriteAllText($helper, $script, (New-Object Text.UTF8Encoding($true)))
+    $ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    Start-Process -FilePath $ps -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', ('"' + $helper + '"')) -WindowStyle Hidden | Out-Null
+    Log ((T 'Installing ClevoTune {0}: restarting…') -f $rel.Tag)
+    Exit-App
+}
+
+function Start-AppUpdate($rel) {
+    Invoke-UiOperation {
+        try { Install-AppUpdate $rel }
+        catch {
+            if ($script:Exiting) { return }
+            Log ((T 'ClevoTune update failed: {0}') -f $_.Exception.Message)
+            Set-Status ((T 'ClevoTune update failed: {0}') -f $_.Exception.Message) $Red
+        }
+    }
+}
+
+function Invoke-AutoUpdate([bool]$launch) {
+    if ($script:Exiting -or $script:OperationBusy -or -not $script:Cfg.updateCheck) { return }
+    if (-not $launch -and $script:Cfg.updateChecked) {
+        try { if (((Get-Date) - [DateTime]::Parse([string]$script:Cfg.updateChecked, [Globalization.CultureInfo]::InvariantCulture)).TotalHours -lt 12) { return } } catch { }
+    }
+    $rel = Invoke-UpdateCheck $false
+    if (-not $rel -or $script:Exiting) { return }
+    if ($script:Cfg.updateInstall -and $rel.Asset -and $IsAdmin) { Start-AppUpdate $rel; return }
+    if ($script:Cfg.updateNotified -ne $rel.Tag) {
+        $script:Cfg.updateNotified = $rel.Tag; $script:Dirty = $true
+        try { $script:Tray.ShowBalloonTip(6000, 'ClevoTune', ((T 'ClevoTune {0} is available. Open Settings to install it.') -f $rel.Tag), [System.Windows.Forms.ToolTipIcon]::Info) } catch { }
+    }
+}
+
+$ui.BtnUpdCheck.Add_Click({ Invoke-UiOperation {
+    $win.Cursor = [System.Windows.Input.Cursors]::Wait
+    try {
+        Set-Status (T 'Checking ClevoTune updates…') $Yellow
+        Pump-Ui
+        $rel = Invoke-UpdateCheck $true
+        if ($script:Exiting) { return }
+        Save-Config
+        if ($rel) { Set-Status ((T 'Update available: {0}') -f $rel.Tag) $Yellow } else { Set-Status (T 'Ready') $Green }
+    } finally { $win.Cursor = $null }
+} })
+$ui.BtnUpdInstall.Add_Click({
+    $rel = $script:UpdateRel
+    if (-not (Test-NewerRelease $rel)) { return }
+    $r = [System.Windows.MessageBox]::Show(((T "Install ClevoTune {0} now?`n`nClevoTune will close and restart. The fans run on the EC for a few seconds.") -f $rel.Tag), $AppName, 'YesNo', 'Question')
+    if ($r -eq 'Yes') { Start-AppUpdate $rel }
+})
+$ui.BtnUpdNotes.Add_Click({
+    $u = $(if ($script:UpdateRel -and $script:UpdateRel.Url) { $script:UpdateRel.Url } else { "https://github.com/$UpdateRepo/releases" })
+    Start-Process $u
+})
+$ui.ChkUpdAuto.Add_Click({ $script:Cfg.updateCheck = [bool]$ui.ChkUpdAuto.IsChecked; $ui.ChkUpdInstall.IsEnabled = [bool]$ui.ChkUpdAuto.IsChecked; $script:Dirty = $true })
+$ui.ChkUpdInstall.Add_Click({ $script:Cfg.updateInstall = [bool]$ui.ChkUpdInstall.IsChecked; $script:Dirty = $true })
+
 $app.Add_SessionEnding({ $script:Exiting = $true; $script:Timer.Stop(); try { [void]$script:Hw.ReleaseAll() } catch { }; Save-Config })
 $app.Add_DispatcherUnhandledException({ param($sender, $e) Log ((T 'Unexpected error: {0}') -f $e.Exception.Message); $e.Handled = $true })
 
@@ -2317,6 +2512,10 @@ if ([string]$script:Cfg.lang -and [string]$script:Cfg.lang -ne 'auto') {
 $ui.CmbLang.SelectedIndex = [Math]::Max(0, $li)
 $ui.BtnLog.Content = (T 'Log ▴')
 $ui.ChkCloseTray.IsChecked = [bool]$script:Cfg.closeToTray
+$ui.ChkUpdAuto.IsChecked = [bool]$script:Cfg.updateCheck
+$ui.ChkUpdInstall.IsChecked = [bool]$script:Cfg.updateInstall
+$ui.ChkUpdInstall.IsEnabled = [bool]$script:Cfg.updateCheck
+Update-UpdateUi
 $ui.CmbInterval.SelectedIndex = [Math]::Max(0, [array]::IndexOf([int[]]@(500, 1000, 2000), [int]$script:Cfg.interval))
 $o = $script:Cfg.overlay
 $ui.ChkOverlay.IsChecked = [bool]$o.enabled; $ui.CmbOvlPos.SelectedIndex = [int]$o.pos
@@ -2376,4 +2575,15 @@ if ($startProfile) {
 
 $script:Timer.Start()
 if (-not $TrayStart) { $win.Show() }
+
+# update check: on launch (15 s after start, so startup is not delayed), then hourly; later checks run every 12 h
+$script:UpdLaunch = $true
+$script:UpdTimer = New-Object System.Windows.Threading.DispatcherTimer
+$script:UpdTimer.Interval = [TimeSpan]::FromSeconds(15)
+$script:UpdTimer.Add_Tick({
+    $script:UpdTimer.Interval = [TimeSpan]::FromHours(1)
+    $launch = $script:UpdLaunch; $script:UpdLaunch = $false
+    try { Invoke-AutoUpdate $launch } catch { Log "Update: $($_.Exception.Message)" }
+})
+$script:UpdTimer.Start()
 [void]$app.Run()

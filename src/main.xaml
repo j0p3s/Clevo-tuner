@@ -662,6 +662,20 @@
                 </Border>
                 <Border Style="{StaticResource Panel}" Margin="0,18,0,0">
                   <StackPanel>
+                    <TextBlock Text="CLEVOTUNE UPDATES" Style="{StaticResource Caption}" Margin="0,0,0,12"/>
+                    <TextBlock x:Name="TxtUpdate" Text="" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                    <WrapPanel>
+                      <Button x:Name="BtnUpdCheck" Style="{StaticResource Btn}" Content="Check for updates" Margin="0,0,10,8"/>
+                      <Button x:Name="BtnUpdInstall" Style="{StaticResource BtnPrimary}" Content="Install update" Margin="0,0,10,8" IsEnabled="False"/>
+                      <Button x:Name="BtnUpdNotes" Style="{StaticResource Btn}" Content="Release notes" Margin="0,0,10,8"/>
+                    </WrapPanel>
+                    <CheckBox x:Name="ChkUpdAuto" Content="Check for updates on launch (and every 12 hours while running)" Margin="0,6,0,10"/>
+                    <CheckBox x:Name="ChkUpdInstall" Content="Install updates automatically" Margin="0,0,0,6"/>
+                    <TextBlock Text="Updates come from the ClevoTune releases on GitHub (on launch and every 12 hours, when enabled). The download is verified against the release checksum, the new version replaces this file and ClevoTune restarts. During the restart the fans run on the EC for a few seconds." Style="{StaticResource Small}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                  </StackPanel>
+                </Border>
+                <Border Style="{StaticResource Panel}" Margin="0,18,0,0">
+                  <StackPanel>
                     <TextBlock Text="APPLICATION" Style="{StaticResource Caption}" Margin="0,0,0,14"/>
                     <CheckBox x:Name="ChkStartup" Content="Start with Windows (at sign-in)" FontSize="14"/>
                     <TextBlock Text="Starts minimised in the tray when you sign in to Windows, without a UAC prompt, applies the last profile and controls the fans" Style="{StaticResource Small}" TextWrapping="Wrap" Margin="50,6,0,14"/>
