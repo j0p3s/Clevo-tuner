@@ -5,7 +5,7 @@
 name=Português
 code=pt
 base=en
-version=1.7.1
+version=1.7.2
 
 [strings]
 Monitor=Monitor
@@ -274,6 +274,15 @@ Apply profile: {0}=Aplicar perfil: {0}
 Fans → automatic (EC)=Ventoinhas → automático (EC)
 Exit (returns fans to the EC)=Sair (devolve ventoinhas ao EC)
 Still running in the tray controlling the fans. Right-click → Exit to close.=Continua no tabuleiro a controlar as ventoinhas. Clique direito → Sair para fechar.
+Watchdog: no fan control for {0} s → fans returned to the EC=Vigilância: sem controlo das ventoinhas há {0} s → devolvidas ao EC
+Safety: back below {0} °C, fan curves resumed=Segurança: abaixo de {0} °C, curvas retomadas
+EC errors: EC auto=Erros no EC: EC auto
+No sensor: EC auto=Sem sensor: EC auto
+Safety 100%=Segurança 100%
+Fan {0}: repeated EC errors → EC auto for 30 s=Ventoinha {0}: erros repetidos no EC → EC auto durante 30 s
+Fan {0}: could not return it to the EC=Ventoinha {0}: não foi possível devolvê-la ao EC
+Warning: a fan did not confirm the return to the EC=Aviso: uma ventoinha não confirmou o regresso ao EC
+Fan loop keeps failing: fans returned to the EC=O ciclo das ventoinhas continua a falhar: devolvidas ao EC
 Fans returned to the EC=Ventoinhas devolvidas ao EC
 Unexpected error: {0}=Erro inesperado: {0}
 userfancurve.cfg ignored: {0}=userfancurve.cfg ignorado: {0}

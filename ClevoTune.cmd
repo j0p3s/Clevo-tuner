@@ -15,7 +15,7 @@ exit /b
 # https://github.com/j0p3s/Clevo-tuner
 $ErrorActionPreference = 'Stop'
 $AppName    = 'ClevoTune'
-$AppVersion = '1.7.1'
+$AppVersion = '1.7.2'
 
 $Self = $env:CT_SELF
 if (-not $Self) { $Self = $PSCommandPath }
@@ -292,6 +292,15 @@ Apply profile: {0}	Aplicar perfil: {0}	Appliquer le profil : {0}	Aplicar perfil:
 Fans → automatic (EC)	Ventoinhas → automático (EC)	Ventilateurs → automatique (EC)	Ventiladores → automático (EC)	Lüfter → automatisch (EC)	Ventole → automatico (EC)
 Exit (returns fans to the EC)	Sair (devolve ventoinhas ao EC)	Quitter (rend les ventilateurs à l'EC)	Salir (devuelve los ventiladores al EC)	Beenden (Lüfter zurück an den EC)	Esci (restituisce le ventole all'EC)
 Still running in the tray controlling the fans. Right-click → Exit to close.	Continua no tabuleiro a controlar as ventoinhas. Clique direito → Sair para fechar.	Toujours actif dans la zone de notification pour piloter les ventilateurs. Clic droit → Quitter pour fermer.	Sigue en la bandeja controlando los ventiladores. Clic derecho → Salir para cerrar.	Läuft im Infobereich weiter und steuert die Lüfter. Rechtsklick → Beenden zum Schließen.	Continua nell'area di notifica a controllare le ventole. Clic destro → Esci per chiudere.
+Watchdog: no fan control for {0} s → fans returned to the EC	Vigilância: sem controlo das ventoinhas há {0} s → devolvidas ao EC	Surveillance : aucun contrôle des ventilateurs depuis {0} s → rendus à l'EC	Vigilancia: sin control de ventiladores durante {0} s → devueltos al EC	Watchdog: seit {0} s keine Lüftersteuerung → Lüfter an den EC zurückgegeben	Watchdog: nessun controllo ventole da {0} s → restituite all'EC
+Safety: back below {0} °C, fan curves resumed	Segurança: abaixo de {0} °C, curvas retomadas	Sécurité : retour sous {0} °C, courbes reprises	Seguridad: por debajo de {0} °C, curvas reanudadas	Sicherheit: wieder unter {0} °C, Lüfterkurven aktiv	Sicurezza: sotto {0} °C, curve ripristinate
+EC errors: EC auto	Erros no EC: EC auto	Erreurs EC : EC auto	Errores del EC: EC auto	EC-Fehler: EC automatisch	Errori EC: EC auto
+No sensor: EC auto	Sem sensor: EC auto	Pas de capteur : EC auto	Sin sensor: EC auto	Kein Sensor: EC automatisch	Nessun sensore: EC auto
+Safety 100%	Segurança 100%	Sécurité 100 %	Seguridad 100%	Sicherheit 100 %	Sicurezza 100%
+Fan {0}: repeated EC errors → EC auto for 30 s	Ventoinha {0}: erros repetidos no EC → EC auto durante 30 s	Ventilateur {0} : erreurs EC répétées → EC auto pendant 30 s	Ventilador {0}: errores repetidos del EC → EC auto durante 30 s	Lüfter {0}: wiederholte EC-Fehler → 30 s EC automatisch	Ventola {0}: errori EC ripetuti → EC auto per 30 s
+Fan {0}: could not return it to the EC	Ventoinha {0}: não foi possível devolvê-la ao EC	Ventilateur {0} : impossible de le rendre à l'EC	Ventilador {0}: no se pudo devolver al EC	Lüfter {0}: Rückgabe an den EC fehlgeschlagen	Ventola {0}: impossibile restituirla all'EC
+Warning: a fan did not confirm the return to the EC	Aviso: uma ventoinha não confirmou o regresso ao EC	Attention : un ventilateur n'a pas confirmé le retour à l'EC	Aviso: un ventilador no confirmó la vuelta al EC	Warnung: Ein Lüfter hat die Rückgabe an den EC nicht bestätigt	Attenzione: una ventola non ha confermato il ritorno all'EC
+Fan loop keeps failing: fans returned to the EC	O ciclo das ventoinhas continua a falhar: devolvidas ao EC	La boucle des ventilateurs échoue : rendus à l'EC	El ciclo de ventiladores sigue fallando: devueltos al EC	Lüfterschleife schlägt wiederholt fehl: Lüfter an den EC zurückgegeben	Il ciclo ventole continua a fallire: restituite all'EC
 Fans returned to the EC	Ventoinhas devolvidas ao EC	Ventilateurs rendus à l'EC	Ventiladores devueltos al EC	Lüfter an den EC zurückgegeben	Ventole restituite all'EC
 Unexpected error: {0}	Erro inesperado: {0}	Erreur inattendue : {0}	Error inesperado: {0}	Unerwarteter Fehler: {0}	Errore imprevisto: {0}
 userfancurve.cfg ignored: {0}	userfancurve.cfg ignorado: {0}	userfancurve.cfg ignoré : {0}	userfancurve.cfg ignorado: {0}	userfancurve.cfg ignoriert: {0}	userfancurve.cfg ignorato: {0}
@@ -504,7 +513,7 @@ Load-Languages
 Set-Lang (Resolve-Lang 'auto')
 
 trap {
-    try { if ($script:Hw) { $script:Hw.ReleaseAll() } } catch { }
+    try { if ($script:Hw) { [void]$script:Hw.ReleaseAll() } } catch { }
     try { [System.Windows.MessageBox]::Show("$(T 'Startup error:')`n`n$($_.Exception.Message)`n`n$($_.InvocationInfo.PositionMessage)", 'ClevoTune', 'OK', 'Error') | Out-Null } catch { }
     break
 }
@@ -1093,6 +1102,8 @@ namespace ClevoTune
         public DateTime LastWrite = DateTime.MinValue;
         public string Status = "";
         public bool InfoCmd = true;
+        public int Errors;                          // consecutive EC errors on this channel
+        public DateTime EcHoldUntil = DateTime.MinValue;   // after repeated errors: stay on EC auto until then
     }
 
     public static class FanSafety
@@ -1133,7 +1144,13 @@ namespace ClevoTune
         public List<FanChannel> Fans = new List<FanChannel>();
         public bool GpuTempFromEc;
         public double Hysteresis = 3, DownRate = 3, FailsafeTemp = 92, LoadSmoothSec = 3;
+        public double FailsafeRelease = 5;          // failsafe ends only below FailsafeTemp - FailsafeRelease
         public bool FailsafeActive;
+        public double WatchdogSec = 15;             // no fan control for this long \u2192 fans back to the EC
+        readonly object ctl = new object();
+        long lastControlTicks = Stopwatch.GetTimestamp();
+        Thread watchdog;
+        volatile bool disposed;
         public List<string> Messages = new List<string>();
 
         int tjMax = 100;
@@ -1179,7 +1196,16 @@ namespace ClevoTune
                 else MsrError = "IntelMSR.bin not found";
             }
 
-            if (Ec != null) DetectFans();
+            if (Ec != null)
+            {
+                DetectFans();
+                watchdog = new Thread(WatchdogLoop);
+                watchdog.IsBackground = true;
+                watchdog.Name = "ClevoTune fan watchdog";
+                watchdog.Start();
+                try { Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerMode; } catch { }
+                AppDomain.CurrentDomain.ProcessExit += OnProcessExit;
+            }
 
             try
             {
@@ -1250,12 +1276,66 @@ namespace ClevoTune
 
         public void Tick(double dtSec)
         {
-            ReadCpu();
-            ReadRam();
-            ReadGpu();
-            ReadFans();
+            // A failing sensor must never skip fan control: Control() handles missing readings.
+            try { ReadCpu(); } catch (Exception ex) { CpuTemp = CpuPower = CpuLoad = double.NaN; Msg("CPU: " + ex.Message); }
+            try { ReadRam(); } catch { }
+            try { ReadGpu(); } catch (Exception ex) { GpuTemp = GpuClock = MemClock = GpuPower = GpuLoad = double.NaN; Msg("GPU: " + ex.Message); }
+            try { ReadFans(); } catch (Exception ex) { Msg("EC: " + ex.Message); }
             if (double.IsNaN(GpuTemp) && Fans.Count > 1) GpuTempFromEc = !double.IsNaN(Fans[1].EcTemp); else GpuTempFromEc = false;
-            Control(dtSec);
+            lock (ctl)
+            {
+                try { Control(dtSec); }
+                finally { lastControlTicks = Stopwatch.GetTimestamp(); }
+            }
+        }
+
+        // Fan control runs on the UI thread. If it stops (hung UI, stuck operation) while a fan is
+        // forced, hand the fans back to the EC so its own thermal table takes over.
+        void WatchdogLoop()
+        {
+            while (!disposed)
+            {
+                Thread.Sleep(1000);
+                if (disposed) break;
+                double idle = (Stopwatch.GetTimestamp() - Interlocked.Read(ref lastControlTicks)) / (double)Stopwatch.Frequency;
+                if (idle < WatchdogSec) continue;
+                bool any = false;
+                foreach (FanChannel f in Fans) if (f.Present && f.Manual) any = true;
+                if (!any) continue;
+                if (!Monitor.TryEnter(ctl, 2000)) continue;
+                try
+                {
+                    ReleaseAllCore();
+                    Msg(string.Format(L.T("Watchdog: no fan control for {0} s \u2192 fans returned to the EC"), idle.ToString("0")));
+                }
+                catch { }
+                finally { Monitor.Exit(ctl); }
+            }
+        }
+
+        void OnPowerMode(object sender, Microsoft.Win32.PowerModeChangedEventArgs e)
+        {
+            if (disposed) return;
+            if (e.Mode == Microsoft.Win32.PowerModes.Suspend)
+            {
+                // Hand the fans to the EC before sleep; control resumes on the next tick after wake.
+                if (Monitor.TryEnter(ctl, 2000))
+                {
+                    try { ReleaseAllCore(); } catch { }
+                    finally { Monitor.Exit(ctl); }
+                }
+            }
+            else if (e.Mode == Microsoft.Win32.PowerModes.Resume)
+            {
+                energyInit = false;
+                lastControlTicks = Stopwatch.GetTimestamp();
+            }
+        }
+
+        void OnProcessExit(object sender, EventArgs e)
+        {
+            if (disposed) return;
+            try { ReleaseAllCore(); } catch { }
         }
 
         void ReadCpu()
@@ -1279,7 +1359,7 @@ namespace ClevoTune
                     {
                         double dt = (now - lastEnergyTicks) / (double)Stopwatch.Frequency;
                         uint de = unchecked(e - lastEnergy);
-                        if (dt > 0.05) CpuPower = de * energyUnit / dt;
+                        if (dt > 0.05 && dt < 30) CpuPower = de * energyUnit / dt;
                     }
                     lastEnergy = e; lastEnergyTicks = now; energyInit = true;
                 }
@@ -1385,7 +1465,7 @@ namespace ClevoTune
                     }
                     f.Rpm = Ec.FanRpm(f.Index);
                 }
-                catch (Exception ex) { f.DutyPct = double.NaN; f.Status = ex.Message; }
+                catch (Exception ex) { f.DutyPct = double.NaN; f.EcTemp = double.NaN; f.Rpm = 0; f.Status = ex.Message; }
             }
         }
 
@@ -1441,7 +1521,9 @@ namespace ClevoTune
             if (!double.IsNaN(cT)) hot = cT;
             double gT = !double.IsNaN(GpuTemp) ? GpuTemp : (Fans.Count > 1 ? Fans[1].EcTemp : double.NaN);   // EC fallback keeps the safety check working
             if (!double.IsNaN(gT)) hot = double.IsNaN(hot) ? gT : Math.Max(hot, gT);
-            bool fs = !double.IsNaN(hot) && hot >= FailsafeTemp;
+            double fsLimit = FailsafeActive ? FailsafeTemp - Math.Max(0, FailsafeRelease) : FailsafeTemp;
+            bool fs = !double.IsNaN(hot) && hot >= fsLimit;
+            if (!fs && FailsafeActive) Msg(string.Format(L.T("Safety: back below {0} \u00b0C, fan curves resumed"), fsLimit.ToString("0")));
             if (fs && !FailsafeActive) Msg(string.Format(L.T("Safety: {0} \u00b0C \u2265 {1} \u00b0C \u2192 fans at 100%"), hot.ToString("0"), FailsafeTemp.ToString("0")));
             FailsafeActive = fs;
 
@@ -1454,6 +1536,11 @@ namespace ClevoTune
                     {
                         if (f.Manual) { Ec.SetAuto(f.Index); f.Manual = false; f.LastRaw = -1; f.CurPct = double.NaN; f.EffTemp = double.NaN; f.LoadEma = double.NaN; }
                         f.Status = "EC auto";
+                        continue;
+                    }
+                    if (DateTime.Now < f.EcHoldUntil && !fs)
+                    {
+                        f.Status = L.T("EC errors: EC auto");
                         continue;
                     }
                     if (FanSafety.UseAutomatic(f.Index, fs, cT, gT))
@@ -1475,7 +1562,7 @@ namespace ClevoTune
                         if (double.IsNaN(t))
                         {
                             if (f.Manual) { Ec.SetAuto(f.Index); f.Manual = false; f.LastRaw = -1; }
-                            f.Status = "sem sensor \u2192 EC auto";
+                            f.Status = L.T("No sensor: EC auto");
                             continue;
                         }
                         if (double.IsNaN(f.EffTemp) || t >= f.EffTemp) f.EffTemp = t;
@@ -1494,29 +1581,60 @@ namespace ClevoTune
                         Ec.SetDuty(f.Index, raw);
                         f.LastRaw = raw; f.LastWrite = DateTime.Now; f.Manual = true;
                     }
-                    f.Status = fs ? "SEGURAN\u00c7A 100%" : (f.Mode == 2 ? "fixo" : "curva");
+                    f.Errors = 0;
+                    f.Status = fs ? L.T("Safety 100%") : (f.Mode == 2 ? L.T("Fixed") : L.T("Curve"));
                 }
-                catch (Exception ex) { f.Status = "erro: " + ex.Message; Msg(string.Format(L.T("Fan {0}: {1}"), f.Name, ex.Message)); }
+                catch (Exception ex)
+                {
+                    f.Errors++;
+                    f.Status = "error: " + ex.Message;
+                    Msg(string.Format(L.T("Fan {0}: {1}"), f.Name, ex.Message));
+                    if (f.Errors >= 3)
+                    {
+                        // Don't leave a fan forced at a duty we can no longer update.
+                        f.EcHoldUntil = DateTime.Now.AddSeconds(30);
+                        f.Errors = 0;
+                        try { Ec.SetAuto(f.Index); } catch { }
+                        f.Manual = false; f.LastRaw = -1; f.CurPct = double.NaN; f.EffTemp = double.NaN;
+                        Msg(string.Format(L.T("Fan {0}: repeated EC errors \u2192 EC auto for 30 s"), f.Name));
+                    }
+                }
             }
         }
 
-        public void ReleaseAll()
+        public bool ReleaseAll()
         {
-            if (Ec == null) return;
+            if (Ec == null) return true;
+            bool locked = Monitor.TryEnter(ctl, 3000);
+            try { return ReleaseAllCore(); }
+            finally { if (locked) Monitor.Exit(ctl); }
+        }
+
+        bool ReleaseAllCore()
+        {
+            if (Ec == null) return true;
+            bool all = true;
             foreach (FanChannel f in Fans)
             {
                 if (!f.Present) continue;
-                for (int i = 0; i < 2; i++)
+                bool ok = false;
+                for (int i = 0; i < 5 && !ok; i++)
                 {
-                    try { Ec.SetAuto(f.Index); break; } catch { Thread.Sleep(20); }
+                    try { Ec.SetAuto(f.Index); ok = true; } catch { Thread.Sleep(50); }
                 }
+                if (!ok) { all = false; Msg(string.Format(L.T("Fan {0}: could not return it to the EC"), f.Name)); }
                 f.Manual = false; f.LastRaw = -1; f.CurPct = double.NaN; f.EffTemp = double.NaN;
             }
+            return all;
         }
 
         public void Dispose()
         {
+            if (disposed) return;
             try { ReleaseAll(); } catch { }
+            disposed = true;
+            try { Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerMode; } catch { }
+            try { AppDomain.CurrentDomain.ProcessExit -= OnProcessExit; } catch { }
             if (Ec != null) Ec.Dispose();
             if (Msr != null) Msr.Dispose();
             if (pdh != null) pdh.Dispose();
@@ -3801,7 +3919,7 @@ $ui.SlLoadSm.Add_ValueChanged({ $ui.ValLoadSm.Text = ('{0:0} s' -f $ui.SlLoadSm.
 $ui.SlFail.Add_ValueChanged({ $ui.ValFail.Text = ('{0:0} °C' -f $ui.SlFail.Value); if ($script:Loading) { return }; $script:Hw.FailsafeTemp = $ui.SlFail.Value; $script:Cfg.failsafe = [int]$ui.SlFail.Value; $script:Dirty = $true })
 function Set-AllAuto {
     foreach ($f in $script:Hw.Fans) { $f.Mode = 0 }
-    $script:Hw.ReleaseAll()
+    if (-not $script:Hw.ReleaseAll()) { Log (T 'Warning: a fan did not confirm the return to the EC') }
     if ($script:SelFan) { Select-Fan $script:SelFan }
     $script:Dirty = $true
     Log (T 'All fans returned to the EC (auto)')
@@ -4134,7 +4252,7 @@ $ui.BtnModules.Add_Click({ Invoke-UiOperation {
         Set-Status (T 'Reinstalling PawnIO driver and modules…') $Yellow
         Pump-Ui
         $script:Timer.Stop()
-        try { $script:Hw.ReleaseAll(); $script:Hw.Dispose() } catch { }
+        try { [void]$script:Hw.ReleaseAll(); $script:Hw.Dispose() } catch { }
         Ensure-Dependencies $true
         if ($script:Exiting) { return }
         Reinit-Hw
@@ -4271,7 +4389,7 @@ function Exit-App {
     if ($script:Exiting) { return }
     $script:Exiting = $true
     try { $script:Timer.Stop() } catch { }
-    try { $script:Hw.ReleaseAll(); Log (T 'Fans returned to the EC') } catch { }
+    try { if ($script:Hw.ReleaseAll()) { Log (T 'Fans returned to the EC') } else { Log (T 'Warning: a fan did not confirm the return to the EC') } } catch { }
     Save-Config
     try { $script:Tray.Visible = $false; $script:Tray.Dispose() } catch { }
     try { $ovl.Close() } catch { }
@@ -4280,11 +4398,12 @@ function Exit-App {
     $app.Shutdown()
 }
 
-$app.Add_SessionEnding({ $script:Exiting = $true; $script:Timer.Stop(); try { $script:Hw.ReleaseAll() } catch { }; Save-Config })
+$app.Add_SessionEnding({ $script:Exiting = $true; $script:Timer.Stop(); try { [void]$script:Hw.ReleaseAll() } catch { }; Save-Config })
 $app.Add_DispatcherUnhandledException({ param($sender, $e) Log ((T 'Unexpected error: {0}') -f $e.Exception.Message); $e.Handled = $true })
 
 # ---------------------------------------------------------------- timer loop
 $script:SeenReinits = 0
+$script:TickFails = 0
 $script:Timer = New-Object System.Windows.Threading.DispatcherTimer
 $script:Timer.Interval = [TimeSpan]::FromMilliseconds([int]$script:Cfg.interval)
 $script:Watch = [System.Diagnostics.Stopwatch]::StartNew()
@@ -4306,7 +4425,15 @@ $script:Timer.Add_Tick({
         $script:Tray.Text = $tip
         if ($script:ShowEvent.WaitOne(0)) { Show-Main }
         if ($script:Dirty -and ((Get-Date) - $script:LastSave).TotalSeconds -ge 2) { Save-Config }
-    } catch { Log "Tick: $($_.Exception.Message)" }
+        $script:TickFails = 0
+    } catch {
+        $script:TickFails++
+        Log "Tick: $($_.Exception.Message)"
+        if ($script:TickFails -eq 5) {
+            try { [void]$script:Hw.ReleaseAll() } catch { }
+            Log (T 'Fan loop keeps failing: fans returned to the EC')
+        }
+    }
 })
 
 # ---------------------------------------------------------------- startup
