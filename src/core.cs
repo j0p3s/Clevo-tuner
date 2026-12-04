@@ -557,6 +557,8 @@ namespace ClevoTune
         public DateTime LastWrite = DateTime.MinValue;
         public string Status = "";
         public bool InfoCmd = true;
+        public int Errors;                          // consecutive EC errors on this channel
+        public DateTime EcHoldUntil = DateTime.MinValue;   // after repeated errors: stay on EC auto until then
     }
 
     public static class FanSafety
@@ -597,7 +599,13 @@ namespace ClevoTune
         public List<FanChannel> Fans = new List<FanChannel>();
         public bool GpuTempFromEc;
         public double Hysteresis = 3, DownRate = 3, FailsafeTemp = 92, LoadSmoothSec = 3;
+        public double FailsafeRelease = 5;          // failsafe ends only below FailsafeTemp - FailsafeRelease
         public bool FailsafeActive;
+        public double WatchdogSec = 15;             // no fan control for this long → fans back to the EC
+        readonly object ctl = new object();
+        long lastControlTicks = Stopwatch.GetTimestamp();
+        Thread watchdog;
+        volatile bool disposed;
         public List<string> Messages = new List<string>();
 
         int tjMax = 100;
@@ -643,7 +651,16 @@ namespace ClevoTune
                 else MsrError = "IntelMSR.bin not found";
             }
 
-            if (Ec != null) DetectFans();
+            if (Ec != null)
+            {
+                DetectFans();
+                watchdog = new Thread(WatchdogLoop);
+                watchdog.IsBackground = true;
+                watchdog.Name = "ClevoTune fan watchdog";
+                watchdog.Start();
+                try { Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerMode; } catch { }
+                AppDomain.CurrentDomain.ProcessExit += OnProcessExit;
+            }
 
             try
             {
@@ -714,12 +731,66 @@ namespace ClevoTune
 
         public void Tick(double dtSec)
         {
-            ReadCpu();
-            ReadRam();
-            ReadGpu();
-            ReadFans();
+            // A failing sensor must never skip fan control: Control() handles missing readings.
+            try { ReadCpu(); } catch (Exception ex) { CpuTemp = CpuPower = CpuLoad = double.NaN; Msg("CPU: " + ex.Message); }
+            try { ReadRam(); } catch { }
+            try { ReadGpu(); } catch (Exception ex) { GpuTemp = GpuClock = MemClock = GpuPower = GpuLoad = double.NaN; Msg("GPU: " + ex.Message); }
+            try { ReadFans(); } catch (Exception ex) { Msg("EC: " + ex.Message); }
             if (double.IsNaN(GpuTemp) && Fans.Count > 1) GpuTempFromEc = !double.IsNaN(Fans[1].EcTemp); else GpuTempFromEc = false;
-            Control(dtSec);
+            lock (ctl)
+            {
+                try { Control(dtSec); }
+                finally { lastControlTicks = Stopwatch.GetTimestamp(); }
+            }
+        }
+
+        // Fan control runs on the UI thread. If it stops (hung UI, stuck operation) while a fan is
+        // forced, hand the fans back to the EC so its own thermal table takes over.
+        void WatchdogLoop()
+        {
+            while (!disposed)
+            {
+                Thread.Sleep(1000);
+                if (disposed) break;
+                double idle = (Stopwatch.GetTimestamp() - Interlocked.Read(ref lastControlTicks)) / (double)Stopwatch.Frequency;
+                if (idle < WatchdogSec) continue;
+                bool any = false;
+                foreach (FanChannel f in Fans) if (f.Present && f.Manual) any = true;
+                if (!any) continue;
+                if (!Monitor.TryEnter(ctl, 2000)) continue;
+                try
+                {
+                    ReleaseAllCore();
+                    Msg(string.Format(L.T("Watchdog: no fan control for {0} s → fans returned to the EC"), idle.ToString("0")));
+                }
+                catch { }
+                finally { Monitor.Exit(ctl); }
+            }
+        }
+
+        void OnPowerMode(object sender, Microsoft.Win32.PowerModeChangedEventArgs e)
+        {
+            if (disposed) return;
+            if (e.Mode == Microsoft.Win32.PowerModes.Suspend)
+            {
+                // Hand the fans to the EC before sleep; control resumes on the next tick after wake.
+                if (Monitor.TryEnter(ctl, 2000))
+                {
+                    try { ReleaseAllCore(); } catch { }
+                    finally { Monitor.Exit(ctl); }
+                }
+            }
+            else if (e.Mode == Microsoft.Win32.PowerModes.Resume)
+            {
+                energyInit = false;
+                lastControlTicks = Stopwatch.GetTimestamp();
+            }
+        }
+
+        void OnProcessExit(object sender, EventArgs e)
+        {
+            if (disposed) return;
+            try { ReleaseAllCore(); } catch { }
         }
 
         void ReadCpu()
@@ -743,7 +814,7 @@ namespace ClevoTune
                     {
                         double dt = (now - lastEnergyTicks) / (double)Stopwatch.Frequency;
                         uint de = unchecked(e - lastEnergy);
-                        if (dt > 0.05) CpuPower = de * energyUnit / dt;
+                        if (dt > 0.05 && dt < 30) CpuPower = de * energyUnit / dt;
                     }
                     lastEnergy = e; lastEnergyTicks = now; energyInit = true;
                 }
@@ -849,7 +920,7 @@ namespace ClevoTune
                     }
                     f.Rpm = Ec.FanRpm(f.Index);
                 }
-                catch (Exception ex) { f.DutyPct = double.NaN; f.Status = ex.Message; }
+                catch (Exception ex) { f.DutyPct = double.NaN; f.EcTemp = double.NaN; f.Rpm = 0; f.Status = ex.Message; }
             }
         }
 
@@ -905,7 +976,9 @@ namespace ClevoTune
             if (!double.IsNaN(cT)) hot = cT;
             double gT = !double.IsNaN(GpuTemp) ? GpuTemp : (Fans.Count > 1 ? Fans[1].EcTemp : double.NaN);   // EC fallback keeps the safety check working
             if (!double.IsNaN(gT)) hot = double.IsNaN(hot) ? gT : Math.Max(hot, gT);
-            bool fs = !double.IsNaN(hot) && hot >= FailsafeTemp;
+            double fsLimit = FailsafeActive ? FailsafeTemp - Math.Max(0, FailsafeRelease) : FailsafeTemp;
+            bool fs = !double.IsNaN(hot) && hot >= fsLimit;
+            if (!fs && FailsafeActive) Msg(string.Format(L.T("Safety: back below {0} °C, fan curves resumed"), fsLimit.ToString("0")));
             if (fs && !FailsafeActive) Msg(string.Format(L.T("Safety: {0} °C ≥ {1} °C → fans at 100%"), hot.ToString("0"), FailsafeTemp.ToString("0")));
             FailsafeActive = fs;
 
@@ -918,6 +991,11 @@ namespace ClevoTune
                     {
                         if (f.Manual) { Ec.SetAuto(f.Index); f.Manual = false; f.LastRaw = -1; f.CurPct = double.NaN; f.EffTemp = double.NaN; f.LoadEma = double.NaN; }
                         f.Status = "EC auto";
+                        continue;
+                    }
+                    if (DateTime.Now < f.EcHoldUntil && !fs)
+                    {
+                        f.Status = L.T("EC errors: EC auto");
                         continue;
                     }
                     if (FanSafety.UseAutomatic(f.Index, fs, cT, gT))
@@ -939,7 +1017,7 @@ namespace ClevoTune
                         if (double.IsNaN(t))
                         {
                             if (f.Manual) { Ec.SetAuto(f.Index); f.Manual = false; f.LastRaw = -1; }
-                            f.Status = "sem sensor → EC auto";
+                            f.Status = L.T("No sensor: EC auto");
                             continue;
                         }
                         if (double.IsNaN(f.EffTemp) || t >= f.EffTemp) f.EffTemp = t;
@@ -958,29 +1036,60 @@ namespace ClevoTune
                         Ec.SetDuty(f.Index, raw);
                         f.LastRaw = raw; f.LastWrite = DateTime.Now; f.Manual = true;
                     }
-                    f.Status = fs ? "SEGURANÇA 100%" : (f.Mode == 2 ? "fixo" : "curva");
+                    f.Errors = 0;
+                    f.Status = fs ? L.T("Safety 100%") : (f.Mode == 2 ? L.T("Fixed") : L.T("Curve"));
                 }
-                catch (Exception ex) { f.Status = "erro: " + ex.Message; Msg(string.Format(L.T("Fan {0}: {1}"), f.Name, ex.Message)); }
+                catch (Exception ex)
+                {
+                    f.Errors++;
+                    f.Status = "error: " + ex.Message;
+                    Msg(string.Format(L.T("Fan {0}: {1}"), f.Name, ex.Message));
+                    if (f.Errors >= 3)
+                    {
+                        // Don't leave a fan forced at a duty we can no longer update.
+                        f.EcHoldUntil = DateTime.Now.AddSeconds(30);
+                        f.Errors = 0;
+                        try { Ec.SetAuto(f.Index); } catch { }
+                        f.Manual = false; f.LastRaw = -1; f.CurPct = double.NaN; f.EffTemp = double.NaN;
+                        Msg(string.Format(L.T("Fan {0}: repeated EC errors → EC auto for 30 s"), f.Name));
+                    }
+                }
             }
         }
 
-        public void ReleaseAll()
+        public bool ReleaseAll()
         {
-            if (Ec == null) return;
+            if (Ec == null) return true;
+            bool locked = Monitor.TryEnter(ctl, 3000);
+            try { return ReleaseAllCore(); }
+            finally { if (locked) Monitor.Exit(ctl); }
+        }
+
+        bool ReleaseAllCore()
+        {
+            if (Ec == null) return true;
+            bool all = true;
             foreach (FanChannel f in Fans)
             {
                 if (!f.Present) continue;
-                for (int i = 0; i < 2; i++)
+                bool ok = false;
+                for (int i = 0; i < 5 && !ok; i++)
                 {
-                    try { Ec.SetAuto(f.Index); break; } catch { Thread.Sleep(20); }
+                    try { Ec.SetAuto(f.Index); ok = true; } catch { Thread.Sleep(50); }
                 }
+                if (!ok) { all = false; Msg(string.Format(L.T("Fan {0}: could not return it to the EC"), f.Name)); }
                 f.Manual = false; f.LastRaw = -1; f.CurPct = double.NaN; f.EffTemp = double.NaN;
             }
+            return all;
         }
 
         public void Dispose()
         {
+            if (disposed) return;
             try { ReleaseAll(); } catch { }
+            disposed = true;
+            try { Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerMode; } catch { }
+            try { AppDomain.CurrentDomain.ProcessExit -= OnProcessExit; } catch { }
             if (Ec != null) Ec.Dispose();
             if (Msr != null) Msr.Dispose();
             if (pdh != null) pdh.Dispose();

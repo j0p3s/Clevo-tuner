@@ -2,6 +2,17 @@
 
 All notable changes to ClevoTune. Versions follow [Semantic Versioning](https://semver.org/).
 
+## v1.7.2
+Fan safety hardening after a multi-model code review (no new features, no change to your curves or profiles).
+- **Fan watchdog:** if fan control stops for 15 s while a fan is forced (frozen window, stuck operation), the fans are handed back to the EC so its own thermal table takes over. Control resumes on its own when the loop runs again.
+- **Sleep and exit:** fans are returned to the EC right before the laptop suspends and when the process exits, and control resumes after wake. CPU power no longer shows a spike after resume.
+- **A failing sensor no longer pauses fan control.** Previously an error in a CPU, GPU or EC reading skipped the whole control step, leaving the fans at their last duty. Each reading is now isolated.
+- **No stale EC temperatures:** when an EC read fails, its temperature is cleared instead of reusing the last value, so the safety check and the fallbacks never act on old data.
+- **Repeated EC write errors:** after 3 errors in a row, that fan goes back to EC auto for 30 s instead of staying stuck at a duty that can no longer be updated. The 100 % safety mode still wins.
+- **Safety mode hysteresis:** after reaching the safety temperature (default 92 °C), fans stay at 100 % until the temperature drops 5 °C below it, instead of flapping at the threshold.
+- Returning the fans to the EC now retries up to 5 times and logs a warning if a fan does not confirm. If the timer loop keeps failing, the fans are returned to the EC.
+- Fan status texts are now in English and translated (some were hard-coded in Portuguese).
+
 ## v1.7.1
 - Profiles and fan curves are now saved safely: settings are written to a temporary file and swapped in, keeping the previous version as `config.json.bak`. If `config.json` is ever unreadable (for example after a power loss or reboot during a save), ClevoTune restores the backup instead of silently starting with empty settings and overwriting your profiles. The broken file is kept as `config.json.corrupt`.
 - Settings → mVolt+: **Disable mVolt+ startup task**. mVolt+ can register its own logon task (`--apply-startup-profile`) that shows "No startup profile is configured for this BIOS" at every sign-in. The button lists such tasks, asks for confirmation and disables them. ClevoTune's own task is never touched, and the mVolt+ task can be re-enabled in Task Scheduler.

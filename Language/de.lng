@@ -5,7 +5,7 @@
 name=Deutsch
 code=de
 base=en
-version=1.7.1
+version=1.7.2
 
 [strings]
 Monitor=Monitor
@@ -274,6 +274,15 @@ Apply profile: {0}=Profil anwenden: {0}
 Fans → automatic (EC)=Lüfter → automatisch (EC)
 Exit (returns fans to the EC)=Beenden (Lüfter zurück an den EC)
 Still running in the tray controlling the fans. Right-click → Exit to close.=Läuft im Infobereich weiter und steuert die Lüfter. Rechtsklick → Beenden zum Schließen.
+Watchdog: no fan control for {0} s → fans returned to the EC=Watchdog: seit {0} s keine Lüftersteuerung → Lüfter an den EC zurückgegeben
+Safety: back below {0} °C, fan curves resumed=Sicherheit: wieder unter {0} °C, Lüfterkurven aktiv
+EC errors: EC auto=EC-Fehler: EC automatisch
+No sensor: EC auto=Kein Sensor: EC automatisch
+Safety 100%=Sicherheit 100 %
+Fan {0}: repeated EC errors → EC auto for 30 s=Lüfter {0}: wiederholte EC-Fehler → 30 s EC automatisch
+Fan {0}: could not return it to the EC=Lüfter {0}: Rückgabe an den EC fehlgeschlagen
+Warning: a fan did not confirm the return to the EC=Warnung: Ein Lüfter hat die Rückgabe an den EC nicht bestätigt
+Fan loop keeps failing: fans returned to the EC=Lüfterschleife schlägt wiederholt fehl: Lüfter an den EC zurückgegeben
 Fans returned to the EC=Lüfter an den EC zurückgegeben
 Unexpected error: {0}=Unerwarteter Fehler: {0}
 userfancurve.cfg ignored: {0}=userfancurve.cfg ignoriert: {0}

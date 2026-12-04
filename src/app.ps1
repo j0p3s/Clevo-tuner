@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $AppName    = 'ClevoTune'
-$AppVersion = '1.7.1'
+$AppVersion = '1.7.2'
 
 $Self = $env:CT_SELF
 if (-not $Self) { $Self = $PSCommandPath }
@@ -192,7 +192,7 @@ Load-Languages
 Set-Lang (Resolve-Lang 'auto')
 
 trap {
-    try { if ($script:Hw) { $script:Hw.ReleaseAll() } } catch { }
+    try { if ($script:Hw) { [void]$script:Hw.ReleaseAll() } } catch { }
     try { [System.Windows.MessageBox]::Show("$(T 'Startup error:')`n`n$($_.Exception.Message)`n`n$($_.InvocationInfo.PositionMessage)", 'ClevoTune', 'OK', 'Error') | Out-Null } catch { }
     break
 }
@@ -1776,7 +1776,7 @@ $ui.SlLoadSm.Add_ValueChanged({ $ui.ValLoadSm.Text = ('{0:0} s' -f $ui.SlLoadSm.
 $ui.SlFail.Add_ValueChanged({ $ui.ValFail.Text = ('{0:0} °C' -f $ui.SlFail.Value); if ($script:Loading) { return }; $script:Hw.FailsafeTemp = $ui.SlFail.Value; $script:Cfg.failsafe = [int]$ui.SlFail.Value; $script:Dirty = $true })
 function Set-AllAuto {
     foreach ($f in $script:Hw.Fans) { $f.Mode = 0 }
-    $script:Hw.ReleaseAll()
+    if (-not $script:Hw.ReleaseAll()) { Log (T 'Warning: a fan did not confirm the return to the EC') }
     if ($script:SelFan) { Select-Fan $script:SelFan }
     $script:Dirty = $true
     Log (T 'All fans returned to the EC (auto)')
@@ -2109,7 +2109,7 @@ $ui.BtnModules.Add_Click({ Invoke-UiOperation {
         Set-Status (T 'Reinstalling PawnIO driver and modules…') $Yellow
         Pump-Ui
         $script:Timer.Stop()
-        try { $script:Hw.ReleaseAll(); $script:Hw.Dispose() } catch { }
+        try { [void]$script:Hw.ReleaseAll(); $script:Hw.Dispose() } catch { }
         Ensure-Dependencies $true
         if ($script:Exiting) { return }
         Reinit-Hw
@@ -2246,7 +2246,7 @@ function Exit-App {
     if ($script:Exiting) { return }
     $script:Exiting = $true
     try { $script:Timer.Stop() } catch { }
-    try { $script:Hw.ReleaseAll(); Log (T 'Fans returned to the EC') } catch { }
+    try { if ($script:Hw.ReleaseAll()) { Log (T 'Fans returned to the EC') } else { Log (T 'Warning: a fan did not confirm the return to the EC') } } catch { }
     Save-Config
     try { $script:Tray.Visible = $false; $script:Tray.Dispose() } catch { }
     try { $ovl.Close() } catch { }
@@ -2255,11 +2255,12 @@ function Exit-App {
     $app.Shutdown()
 }
 
-$app.Add_SessionEnding({ $script:Exiting = $true; $script:Timer.Stop(); try { $script:Hw.ReleaseAll() } catch { }; Save-Config })
+$app.Add_SessionEnding({ $script:Exiting = $true; $script:Timer.Stop(); try { [void]$script:Hw.ReleaseAll() } catch { }; Save-Config })
 $app.Add_DispatcherUnhandledException({ param($sender, $e) Log ((T 'Unexpected error: {0}') -f $e.Exception.Message); $e.Handled = $true })
 
 # ---------------------------------------------------------------- timer loop
 $script:SeenReinits = 0
+$script:TickFails = 0
 $script:Timer = New-Object System.Windows.Threading.DispatcherTimer
 $script:Timer.Interval = [TimeSpan]::FromMilliseconds([int]$script:Cfg.interval)
 $script:Watch = [System.Diagnostics.Stopwatch]::StartNew()
@@ -2281,7 +2282,15 @@ $script:Timer.Add_Tick({
         $script:Tray.Text = $tip
         if ($script:ShowEvent.WaitOne(0)) { Show-Main }
         if ($script:Dirty -and ((Get-Date) - $script:LastSave).TotalSeconds -ge 2) { Save-Config }
-    } catch { Log "Tick: $($_.Exception.Message)" }
+        $script:TickFails = 0
+    } catch {
+        $script:TickFails++
+        Log "Tick: $($_.Exception.Message)"
+        if ($script:TickFails -eq 5) {
+            try { [void]$script:Hw.ReleaseAll() } catch { }
+            Log (T 'Fan loop keeps failing: fans returned to the EC')
+        }
+    }
 })
 
 # ---------------------------------------------------------------- startup
