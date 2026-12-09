@@ -5,7 +5,7 @@
 name=Deutsch
 code=de
 base=en
-version=1.8.1
+version=1.8.2
 
 [strings]
 Monitor=Monitor
@@ -281,6 +281,7 @@ No sensor: EC auto=Kein Sensor: EC automatisch
 Safety 100%=Sicherheit 100 %
 Fan {0}: repeated EC errors → EC auto for 30 s=Lüfter {0}: wiederholte EC-Fehler → 30 s EC automatisch
 Fan {0}: could not return it to the EC=Lüfter {0}: Rückgabe an den EC fehlgeschlagen
+Fan {0}: 0 RPM for {1} s at {2} % duty, check the fan=Lüfter {0}: 0 U/min seit {1} s bei {2} % Leistung, Lüfter prüfen
 Warning: a fan did not confirm the return to the EC=Warnung: Ein Lüfter hat die Rückgabe an den EC nicht bestätigt
 Fan loop keeps failing: fans returned to the EC=Lüfterschleife schlägt wiederholt fehl: Lüfter an den EC zurückgegeben
 CLEVOTUNE UPDATES=CLEVOTUNE-UPDATES

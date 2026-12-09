@@ -2,6 +2,15 @@
 
 All notable changes to ClevoTune. Versions follow [Semantic Versioning](https://semver.org/).
 
+## v1.8.2
+- **Fan control fixes** from a review of the fan code (the updater is unchanged):
+  - If handing a fan back to the EC failed (after repeated EC errors, or on exit/sleep/watchdog), ClevoTune used to mark the fan as returned anyway. It now keeps it marked as forced and retries every tick until the EC answers.
+  - **Hot minimum duty:** from 80 °C (hottest of CPU/GPU) no fan in Curve or Fixed mode stays below 40%. A curve point or fixed value of 0% used to leave a hot machine nearly without airflow. The 92 °C safety (100%) is unchanged.
+  - **Stalled fan warning:** a fan that reads 0 RPM for 10 s while the EC drives it at 30% or more is reported in the log once. Nothing else changes.
+  - The fan RPM read re-checks its high byte, so a reading taken while the EC updates it no longer shows a wrong RPM.
+  - Fan timers (3 s duty refresh, 30 s EC hold) use a monotonic clock, so changing the system time cannot stall them.
+  - tests/runtime.ps1 now runs the fan control against a fake EC.
+
 ## v1.8.1
 - **Updater hardening** (found in a security audit of the self-updater, no change to fan control):
   - A release without a SHA-256 checksum is now refused. Before, the update installed anyway and only logged a note.

@@ -5,7 +5,7 @@
 name=Português
 code=pt
 base=en
-version=1.8.1
+version=1.8.2
 
 [strings]
 Monitor=Monitor
@@ -281,6 +281,7 @@ No sensor: EC auto=Sem sensor: EC auto
 Safety 100%=Segurança 100%
 Fan {0}: repeated EC errors → EC auto for 30 s=Ventoinha {0}: erros repetidos no EC → EC auto durante 30 s
 Fan {0}: could not return it to the EC=Ventoinha {0}: não foi possível devolvê-la ao EC
+Fan {0}: 0 RPM for {1} s at {2} % duty, check the fan=Ventoinha {0}: 0 RPM durante {1} s com {2} % de duty, verifique a ventoinha
 Warning: a fan did not confirm the return to the EC=Aviso: uma ventoinha não confirmou o regresso ao EC
 Fan loop keeps failing: fans returned to the EC=O ciclo das ventoinhas continua a falhar: devolvidas ao EC
 CLEVOTUNE UPDATES=ATUALIZAÇÕES DO CLEVOTUNE

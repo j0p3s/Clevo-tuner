@@ -15,7 +15,7 @@ exit /b
 # https://github.com/j0p3s/Clevo-tuner
 $ErrorActionPreference = 'Stop'
 $AppName    = 'ClevoTune'
-$AppVersion = '1.8.1'
+$AppVersion = '1.8.2'
 
 $Self = $env:CT_SELF
 if (-not $Self) { $Self = $PSCommandPath }
@@ -299,6 +299,7 @@ No sensor: EC auto	Sem sensor: EC auto	Pas de capteur : EC auto	Sin sensor: EC a
 Safety 100%	Segurança 100%	Sécurité 100 %	Seguridad 100%	Sicherheit 100 %	Sicurezza 100%
 Fan {0}: repeated EC errors → EC auto for 30 s	Ventoinha {0}: erros repetidos no EC → EC auto durante 30 s	Ventilateur {0} : erreurs EC répétées → EC auto pendant 30 s	Ventilador {0}: errores repetidos del EC → EC auto durante 30 s	Lüfter {0}: wiederholte EC-Fehler → 30 s EC automatisch	Ventola {0}: errori EC ripetuti → EC auto per 30 s
 Fan {0}: could not return it to the EC	Ventoinha {0}: não foi possível devolvê-la ao EC	Ventilateur {0} : impossible de le rendre à l'EC	Ventilador {0}: no se pudo devolver al EC	Lüfter {0}: Rückgabe an den EC fehlgeschlagen	Ventola {0}: impossibile restituirla all'EC
+Fan {0}: 0 RPM for {1} s at {2} % duty, check the fan	Ventoinha {0}: 0 RPM durante {1} s com {2} % de duty, verifique a ventoinha	Ventilateur {0} : 0 tr/min pendant {1} s à {2} % de puissance, vérifiez le ventilateur	Ventilador {0}: 0 RPM durante {1} s con {2} % de ciclo, revise el ventilador	Lüfter {0}: 0 U/min seit {1} s bei {2} % Leistung, Lüfter prüfen	Ventola {0}: 0 giri/min per {1} s al {2} % di duty, controlla la ventola
 Warning: a fan did not confirm the return to the EC	Aviso: uma ventoinha não confirmou o regresso ao EC	Attention : un ventilateur n'a pas confirmé le retour à l'EC	Aviso: un ventilador no confirmó la vuelta al EC	Warnung: Ein Lüfter hat die Rückgabe an den EC nicht bestätigt	Attenzione: una ventola non ha confermato il ritorno all'EC
 Fan loop keeps failing: fans returned to the EC	O ciclo das ventoinhas continua a falhar: devolvidas ao EC	La boucle des ventilateurs échoue : rendus à l'EC	El ciclo de ventiladores sigue fallando: devueltos al EC	Lüfterschleife schlägt wiederholt fehl: Lüfter an den EC zurückgegeben	Il ciclo ventole continua a fallire: restituite all'EC
 CLEVOTUNE UPDATES	ATUALIZAÇÕES DO CLEVOTUNE	MISES À JOUR DE CLEVOTUNE	ACTUALIZACIONES DE CLEVOTUNE	CLEVOTUNE-UPDATES	AGGIORNAMENTI DI CLEVOTUNE
@@ -668,6 +669,8 @@ namespace ClevoTune
         PawnIo io;
         Mutex mtx;
 
+        protected ClevoEc() { }   // test seam: a subclass replaces the EC access
+
         public ClevoEc(byte[] module)
         {
             io = new PawnIo(module);
@@ -722,7 +725,7 @@ namespace ClevoTune
             try { mtx.ReleaseMutex(); } catch { }
         }
 
-        public int ReadReg(int addr)
+        public virtual int ReadReg(int addr)
         {
             Lock();
             try { Drain(); Cmd(0x80); Dat(addr); return Rd(); }
@@ -730,7 +733,7 @@ namespace ClevoTune
         }
 
         // returns { remote temp, local temp, duty raw 0-255 }
-        public int[] FanInfo(int idx)
+        public virtual int[] FanInfo(int idx)
         {
             Lock();
             try
@@ -742,18 +745,20 @@ namespace ClevoTune
             finally { Unlock(); }
         }
 
-        public int FanRpm(int idx)
+        public virtual int FanRpm(int idx)
         {
             int baseReg = 0xD0 + (idx - 1) * 2;
             int hi = ReadReg(baseReg);
             int lo = ReadReg(baseReg + 1);
+            int hi2 = ReadReg(baseReg);
+            if (hi2 != hi) { hi = hi2; lo = ReadReg(baseReg + 1); }   // the two bytes were read in separate EC transactions
             int raw = (hi << 8) | lo;
             if (raw <= 0) return 0;
             int rpm = 2156220 / raw;
             return rpm > 12000 ? 0 : rpm;
         }
 
-        public void SetDuty(int idx, int raw)
+        public virtual void SetDuty(int idx, int raw)
         {
             if (raw < 1) raw = 1;
             if (raw > 255) raw = 255;
@@ -762,7 +767,7 @@ namespace ClevoTune
             finally { Unlock(); }
         }
 
-        public void SetAuto(int idx)
+        public virtual void SetAuto(int idx)
         {
             Lock();
             try { Drain(); Cmd(0x99); Dat(0xFF); Dat(idx); }
@@ -1130,15 +1135,40 @@ namespace ClevoTune
         public double CurPct = double.NaN;
         public bool Manual;
         public int LastRaw = -1;
-        public DateTime LastWrite = DateTime.MinValue;
+        public long LastWriteMs = long.MinValue / 4;       // FanSafety.NowMs() of the last duty write
         public string Status = "";
         public bool InfoCmd = true;
         public int Errors;                          // consecutive EC errors on this channel
-        public DateTime EcHoldUntil = DateTime.MinValue;   // after repeated errors: stay on EC auto until then
+        public long EcHoldUntilMs;                         // after repeated errors: stay on EC auto until this FanSafety.NowMs()
+        public long StallSinceMs;                          // when the fan first read 0 RPM while the EC asked for rotation
+        public bool Stalled;
     }
 
     public static class FanSafety
     {
+        public const double HotFloorTemp = 80, HotFloorPct = 40;   // from this temperature on, no fan stays below this duty
+        public const double StallMinDuty = 30, StallSec = 10;      // 0 RPM for this long at this duty or more = stalled fan
+
+        // Monotonic milliseconds: unaffected by clock changes (NTP, daylight saving, manual changes).
+        public static long NowMs() { return Stopwatch.GetTimestamp() * 1000 / Stopwatch.Frequency; }
+
+        // A curve point or fixed value of 0 % must not leave a hot machine without airflow. The 100 % failsafe still comes first.
+        public static double ApplyHotFloor(double pct, double hotTemp, bool failsafe)
+        {
+            if (failsafe || double.IsNaN(hotTemp) || double.IsInfinity(hotTemp)) return pct;
+            return (hotTemp >= HotFloorTemp && pct < HotFloorPct) ? HotFloorPct : pct;
+        }
+
+        // Returns true once when the fan has not turned for StallSec although the EC drives it at StallMinDuty or more.
+        public static bool UpdateStall(FanChannel f, long nowMs)
+        {
+            bool demanded = !double.IsNaN(f.DutyPct) && f.DutyPct >= StallMinDuty;
+            if (f.Rpm > 0 || !demanded) { f.StallSinceMs = 0; f.Stalled = false; return false; }
+            if (f.StallSinceMs == 0) { f.StallSinceMs = Math.Max(1, nowMs); return false; }
+            if (!f.Stalled && nowMs - f.StallSinceMs >= (long)(StallSec * 1000)) { f.Stalled = true; return true; }
+            return false;
+        }
+
         // Never leave a manual fan running without its CPU/GPU thermal feedback.
         // A detected overheat still takes precedence and forces full cooling.
         public static bool UseAutomatic(int fanIndex, bool emergency, double cpuTemp, double gpuTemp)
@@ -1495,8 +1525,10 @@ namespace ClevoTune
                         f.DutyPct = Math.Round(Ec.ReadReg(0xCE + f.Index - 1) * 100.0 / 255.0);
                     }
                     f.Rpm = Ec.FanRpm(f.Index);
+                    if (FanSafety.UpdateStall(f, FanSafety.NowMs()))
+                        Msg(string.Format(L.T("Fan {0}: 0 RPM for {1} s at {2} % duty, check the fan"), f.Name, FanSafety.StallSec.ToString("0"), f.DutyPct.ToString("0")));
                 }
-                catch (Exception ex) { f.DutyPct = double.NaN; f.EcTemp = double.NaN; f.Rpm = 0; f.Status = ex.Message; }
+                catch (Exception ex) { f.DutyPct = double.NaN; f.EcTemp = double.NaN; f.Rpm = 0; f.Status = ex.Message; f.StallSinceMs = 0; f.Stalled = false; }
             }
         }
 
@@ -1569,8 +1601,10 @@ namespace ClevoTune
                         f.Status = "EC auto";
                         continue;
                     }
-                    if (DateTime.Now < f.EcHoldUntil && !fs)
+                    if (FanSafety.NowMs() < f.EcHoldUntilMs && !fs)
                     {
+                        // Still forced after a failed release: keep trying to hand the fan back.
+                        if (f.Manual) { Ec.SetAuto(f.Index); f.Manual = false; f.LastRaw = -1; f.CurPct = double.NaN; f.EffTemp = double.NaN; f.LoadEma = double.NaN; }
                         f.Status = L.T("EC errors: EC auto");
                         continue;
                     }
@@ -1601,16 +1635,17 @@ namespace ClevoTune
                         target = Interp(f.Points, f.EffTemp);
                         if (double.IsNaN(target)) target = 100;
                     }
+                    target = FanSafety.ApplyHotFloor(target, hot, fs);
                     if (double.IsNaN(f.CurPct) || target >= f.CurPct || fs) f.CurPct = target;
                     else f.CurPct = Math.Max(target, f.CurPct - DownRate * dt);
 
                     int raw = (int)Math.Round(f.CurPct * 2.55);
                     if (raw < 1) raw = 1;
                     if (raw > 255) raw = 255;
-                    if (raw != f.LastRaw || (DateTime.Now - f.LastWrite).TotalSeconds >= 3)
+                    if (raw != f.LastRaw || FanSafety.NowMs() - f.LastWriteMs >= 3000)
                     {
                         Ec.SetDuty(f.Index, raw);
-                        f.LastRaw = raw; f.LastWrite = DateTime.Now; f.Manual = true;
+                        f.LastRaw = raw; f.LastWriteMs = FanSafety.NowMs(); f.Manual = true;
                     }
                     f.Errors = 0;
                     f.Status = fs ? L.T("Safety 100%") : (f.Mode == 2 ? L.T("Fixed") : L.T("Curve"));
@@ -1623,11 +1658,16 @@ namespace ClevoTune
                     if (f.Errors >= 3)
                     {
                         // Don't leave a fan forced at a duty we can no longer update.
-                        f.EcHoldUntil = DateTime.Now.AddSeconds(30);
+                        f.EcHoldUntilMs = FanSafety.NowMs() + 30000;
                         f.Errors = 0;
-                        try { Ec.SetAuto(f.Index); } catch { }
-                        f.Manual = false; f.LastRaw = -1; f.CurPct = double.NaN; f.EffTemp = double.NaN;
-                        Msg(string.Format(L.T("Fan {0}: repeated EC errors \u2192 EC auto for 30 s"), f.Name));
+                        bool released = false;
+                        try { Ec.SetAuto(f.Index); released = true; } catch { }
+                        if (released)
+                        {
+                            f.Manual = false; f.LastRaw = -1; f.CurPct = double.NaN; f.EffTemp = double.NaN;
+                            Msg(string.Format(L.T("Fan {0}: repeated EC errors \u2192 EC auto for 30 s"), f.Name));
+                        }
+                        else Msg(string.Format(L.T("Fan {0}: could not return it to the EC"), f.Name));   // stays marked as forced; retried every tick
                     }
                 }
             }
@@ -1653,7 +1693,7 @@ namespace ClevoTune
                 {
                     try { Ec.SetAuto(f.Index); ok = true; } catch { Thread.Sleep(50); }
                 }
-                if (!ok) { all = false; Msg(string.Format(L.T("Fan {0}: could not return it to the EC"), f.Name)); }
+                if (!ok) { all = false; Msg(string.Format(L.T("Fan {0}: could not return it to the EC"), f.Name)); continue; }   // still forced: keep it marked so the watchdog retries
                 f.Manual = false; f.LastRaw = -1; f.CurPct = double.NaN; f.EffTemp = double.NaN;
             }
             return all;

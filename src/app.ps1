@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $AppName    = 'ClevoTune'
-$AppVersion = '1.8.1'
+$AppVersion = '1.8.2'
 
 $Self = $env:CT_SELF
 if (-not $Self) { $Self = $PSCommandPath }

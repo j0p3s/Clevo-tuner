@@ -88,4 +88,61 @@ Assert ([ClevoTune.FanSafety]::UseAutomatic(2,$false,60,[double]::NaN)) 'Missing
 Assert (-not [ClevoTune.FanSafety]::UseAutomatic(2,$false,60,65)) 'Valid temperatures permit manual fan control'
 Assert (-not [ClevoTune.FanSafety]::UseAutomatic(2,$true,95,[double]::NaN)) 'Detected overheat takes precedence over missing sensor and forces full cooling'
 Assert ([ClevoTune.FanSafety]::UseAutomatic(2,$false,60,[double]::PositiveInfinity)) 'Invalid temperatures are not usable thermal feedback'
-Write-Output 'Runtime checks passed: responsive waits/timeouts, operation serialization, overlay monitor persistence/fallback, and thermal failover policy.'
+# Fan control against a fake EC: failed releases stay visible and are retried, hot floor, stall alarm, monotonic timers.
+Add-Type -ReferencedAssemblies (Join-Path $root 'build/core-validation.dll') -TypeDefinition @"
+using System; using System.Collections.Generic;
+public class FakeEc : ClevoTune.ClevoEc {
+    public int Temp = 60, Rpm = 3000, Duty = 0, AutoCalls = 0, LastRaw = -1;
+    public bool FailAuto, FailDuty;
+    public FakeEc() : base() { }
+    public override int[] FanInfo(int idx) { return new int[] { Temp, Temp, Duty }; }
+    public override int FanRpm(int idx) { return Rpm; }
+    public override int ReadReg(int addr) { return 0; }
+    public override void SetAuto(int idx) { AutoCalls++; if (FailAuto) throw new Exception("fake EC auto failure"); }
+    public override void SetDuty(int idx, int raw) { if (FailDuty) throw new Exception("fake EC duty failure"); LastRaw = raw; }
+}
+"@
+$F = [ClevoTune.FanSafety]
+Assert ($F::ApplyHotFloor(0, 85, $false) -eq 40) 'Hot floor raises 0 % at 85 C'
+Assert ($F::ApplyHotFloor(0, 85, $true) -eq 0) 'Hot floor leaves the failsafe decision alone'
+Assert ($F::ApplyHotFloor(0, 70, $false) -eq 0) 'No floor below the hot threshold'
+Assert ($F::ApplyHotFloor(60, 85, $false) -eq 60) 'Hot floor never lowers a higher duty'
+Assert ($F::ApplyHotFloor(0, [double]::NaN, $false) -eq 0) 'No floor without a temperature'
+$t0 = $F::NowMs(); Start-Sleep -Milliseconds 30
+Assert (($F::NowMs() - $t0) -ge 20) 'NowMs advances monotonically'
+
+$ch = New-Object ClevoTune.FanChannel
+$ch.DutyPct = 50; $ch.Rpm = 0
+Assert (-not $F::UpdateStall($ch, 1000)) 'Stall timer starts silently'
+Assert (-not $F::UpdateStall($ch, 6000)) 'No stall alarm before 10 s'
+Assert ($F::UpdateStall($ch, 11500)) 'Stall alarm after 10 s at 0 RPM'
+Assert (-not $F::UpdateStall($ch, 12500)) 'Stall alarm fires once'
+$ch.Rpm = 900
+Assert (-not $F::UpdateStall($ch, 13500) -and -not $ch.Stalled) 'Rotation clears the stall'
+$ch.Rpm = 0; $ch.DutyPct = 10
+Assert (-not $F::UpdateStall($ch, 40000) -and -not $F::UpdateStall($ch, 60000)) 'Low duty at 0 RPM is not a stall'
+
+$hw = New-Object ClevoTune.Hw($null, $null, 3700)
+$ec = New-Object FakeEc
+$hw.Ec = $ec
+$f = $hw.Fans[0]; $f.Present = $true; $f.Mode = 2; $f.Fixed = 50
+$ec.Temp = 60
+$hw.Tick(1); $hw.Tick(1)
+Assert ($f.Manual -and $ec.LastRaw -eq 127) 'Fixed 50 % is written to the EC'
+# the EC starts failing: three errors, and the release fails too -> the fan must stay marked as forced
+$ec.FailDuty = $true; $ec.FailAuto = $true
+foreach ($v in 51, 52, 53) { $f.Fixed = $v; $hw.Tick(1) }
+Assert $f.Manual 'A failed release must not mark the fan as returned to the EC'
+$before = $ec.AutoCalls
+$hw.Tick(1); $hw.Tick(1)
+Assert ($ec.AutoCalls -gt $before) 'Release is retried on every tick during the hold'
+Assert $f.Manual 'Still marked as forced while the release keeps failing'
+$ec.FailAuto = $false
+$hw.Tick(1)
+Assert (-not $f.Manual) 'Fan is handed back once the EC answers again'
+# hot floor through the control loop
+$ec.FailDuty = $false; $ec.Temp = 85; $f.EcHoldUntilMs = 0; $f.Mode = 2; $f.Fixed = 0
+$hw.Tick(1); $hw.Tick(1)
+Assert ($ec.LastRaw -ge 102) 'Fixed 0 % on a 85 C machine is raised to the hot floor (40 %)'
+$hw.Dispose()
+Write-Output 'Runtime checks passed: responsive waits/timeouts, operation serialization, overlay monitor persistence/fallback, thermal failover policy, and fan control against a fake EC (failed release retried, hot floor, stall alarm).'
