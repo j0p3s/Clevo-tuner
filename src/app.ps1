@@ -1,6 +1,6 @@
 $ErrorActionPreference = 'Stop'
 $AppName    = 'ClevoTune'
-$AppVersion = '1.8.0'
+$AppVersion = '1.8.1'
 
 $Self = $env:CT_SELF
 if (-not $Self) { $Self = $PSCommandPath }
@@ -2336,18 +2336,19 @@ function Install-AppUpdate($rel) {
     $newLeaf = $(if ($leaf.Contains($AppVersion)) { $leaf.Replace($AppVersion, $newVer) } else { $leaf })
     $final = Join-Path $SelfDir $newLeaf
     $tmp = $final + '.download'
+    $url = [string]$a.browser_download_url
+    if ($url -notmatch ('^https://github\.com/' + [regex]::Escape($UpdateRepo) + '/releases/download/')) { throw (T 'the download address is not an official ClevoTune release') }
     Show-Splash ((T 'Downloading ClevoTune {0}…') -f $rel.Tag)
     try {
         if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force }
-        Invoke-Download ([string]$a.browser_download_url) $tmp
+        Invoke-Download $url $tmp
         $len = (Get-Item -LiteralPath $tmp).Length
         if ($len -ne [long]$a.size) { throw ((T 'download size mismatch ({0} of {1} bytes)') -f $len, $a.size) }
         $digest = [string]$a.digest
-        if ($digest -match '^sha256:([0-9a-fA-F]{64})$') {
-            $want = $Matches[1]
-            $got = (Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash
-            if ($got -ne $want.ToUpperInvariant()) { throw (T 'checksum mismatch: the download is damaged or was changed') }
-        } else { Log (T 'Update: the release has no checksum; size and file type were checked') }
+        if ($digest -notmatch '^sha256:([0-9a-fA-F]{64})$') { throw (T 'the release has no checksum, so the update was not installed') }
+        $want = $Matches[1].ToUpperInvariant()
+        $got = (Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash
+        if ($got -ne $want) { throw (T 'checksum mismatch: the download is damaged or was changed') }
         $head = New-Object byte[] 4
         $fs = [IO.File]::OpenRead($tmp); try { [void]$fs.Read($head, 0, 4) } finally { $fs.Dispose() }
         $isExe = ($head[0] -eq 0x4D -and $head[1] -eq 0x5A)
@@ -2364,14 +2365,17 @@ function Install-AppUpdate($rel) {
     $helper = Join-Path $CacheDir ('update-' + [guid]::NewGuid().ToString('N') + '.ps1')
     $script = @"
 `$ErrorActionPreference = 'Continue'
-`$old = $(& $q $Self); `$tmp = $(& $q $tmp); `$final = $(& $q $final); `$startArgs = $(& $q $startArgs)
+`$old = $(& $q $Self); `$tmp = $(& $q $tmp); `$final = $(& $q $final); `$want = $(& $q $want); `$startArgs = $(& $q $startArgs)
 `$log = $(& $q $LogPath)
 function Note([string]`$m) { try { Add-Content -LiteralPath `$log -Value ((Get-Date).ToString('yyyy-MM-dd HH:mm:ss') + '  Update: ' + `$m) -Encoding UTF8 } catch { } }
 foreach (`$id in @($pids)) { try { [void](Get-Process -Id `$id -ErrorAction Stop).WaitForExit(90000) } catch { } }
 Start-Sleep -Milliseconds 700
+`$hashOk = `$false
+try { `$hashOk = ((Get-FileHash -LiteralPath `$tmp -Algorithm SHA256 -ErrorAction Stop).Hash -ieq `$want) } catch { }
+if (-not `$hashOk) { Note 'the downloaded file no longer matches its checksum; update cancelled' }
 `$bak = `$old + '.old'
 `$ok = `$false
-for (`$i = 0; `$i -lt 30 -and -not `$ok; `$i++) {
+for (`$i = 0; `$i -lt 30 -and -not `$ok -and `$hashOk; `$i++) {
     try {
         if (`$old -ieq `$final -and (Test-Path -LiteralPath `$old)) { Move-Item -LiteralPath `$old -Destination `$bak -Force -ErrorAction Stop }
         Move-Item -LiteralPath `$tmp -Destination `$final -Force -ErrorAction Stop

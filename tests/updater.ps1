@@ -24,7 +24,7 @@ $win = [pscustomobject]@{ IsVisible = $false }
 $env:CT_EXE = ''
 $rel = Get-AppRelease
 if (-not $rel.Version -or -not $rel.Asset) { throw 'release or .cmd asset missing' }
-if ([string]$rel.Asset.digest -notmatch '^sha256:') { Write-Warning 'release asset has no digest; checksum path not exercised' }
+if ([string]$rel.Asset.digest -notmatch '^sha256:') { throw 'release asset has no digest; the updater now refuses such a release' }
 $AppVersion = '0.0.1'
 if (-not (Test-NewerRelease $rel)) { throw 'older version must see an update' }
 $AppVersion = $rel.Version.ToString()
@@ -69,5 +69,33 @@ try {
     try { Install-AppUpdate $bad } catch { $failed = $_.Exception.Message -like 'checksum mismatch*' }
     if (-not $failed) { throw 'checksum mismatch not detected' }
     if (Get-ChildItem $dir -Filter '*.download') { throw 'damaged download left behind' }
+    # 4. a release without a checksum is refused, and so is a download address outside the project's releases
+    $nod = @{ Tag = $rel.Tag; Version = $rel.Version; Url = ''; Asset = [pscustomobject]@{ size = $rel.Asset.size; digest = ''; browser_download_url = $rel.Asset.browser_download_url } }
+    $failed = $false
+    try { Install-AppUpdate $nod } catch { $failed = $_.Exception.Message -like 'the release has no checksum*' }
+    if (-not $failed) { throw 'release without checksum was not refused' }
+    $evil = @{ Tag = $rel.Tag; Version = $rel.Version; Url = ''; Asset = [pscustomobject]@{ size = $rel.Asset.size; digest = $rel.Asset.digest; browser_download_url = 'https://github.com/someone-else/Clevo-tuner/releases/download/v9.9.9/ClevoTune.cmd' } }
+    $failed = $false
+    try { Install-AppUpdate $evil } catch { $failed = $_.Exception.Message -like 'the download address*' }
+    if (-not $failed) { throw 'foreign download address was not refused' }
+    if (Get-ChildItem $dir -Filter '*.download') { throw 'download left behind' }
+
+    # 5. a file changed after the download is not installed by the helper; the previous version stays
+    $Self = Join-Path $dir 'ClevoTune.v0.0.1.cmd'
+    Set-Content -LiteralPath $Self -Value 'old' -Encoding ASCII
+    Get-ChildItem $dir -Filter 'update-*.ps1' | Remove-Item -Force
+    Remove-Item -LiteralPath (Join-Path $dir ('ClevoTune.v' + $rel.Tag.TrimStart('v') + '.cmd')) -Force -ErrorAction SilentlyContinue
+    $script:Exited = $false
+    Install-AppUpdate $rel
+    $final = Join-Path $dir ('ClevoTune.v' + $rel.Tag.TrimStart('v') + '.cmd')
+    Add-Content -LiteralPath ($final + '.download') -Value 'tampered' -Encoding ASCII
+    $helper = Get-ChildItem $dir -Filter 'update-*.ps1' | Select-Object -First 1
+    $h = [IO.File]::ReadAllText($helper.FullName).Replace('try { Start-Process @p }', 'try { Set-Content -LiteralPath (Join-Path (Split-Path -Parent $run) "started2.txt") -Value $run }')
+    $h = $h.Replace("foreach (`$id in @($PID", "foreach (`$id in @(0")
+    [IO.File]::WriteAllText($helper.FullName, $h)
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $helper.FullName
+    if (Test-Path -LiteralPath $final) { throw 'tampered download was installed' }
+    if (-not (Test-Path -LiteralPath $Self)) { throw 'previous version was lost' }
+    if (Test-Path -LiteralPath ($final + '.download')) { throw 'tampered download left behind' }
 } finally { Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue }
-Write-Output "Updater checks passed (release $($rel.Tag): asset selection, version compare, download + checksum, file swap, restart args, damaged download rejected)."
+Write-Output "Updater checks passed (release $($rel.Tag): asset selection, version compare, download + checksum, file swap, restart args, damaged download rejected, missing checksum and foreign URL refused, tampered file not installed)."

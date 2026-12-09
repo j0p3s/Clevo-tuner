@@ -5,7 +5,7 @@
 name=Español
 code=es
 base=en
-version=1.8.0
+version=1.8.1
 
 [strings]
 Monitor=Monitor
@@ -305,7 +305,8 @@ Installing ClevoTune {0}: restarting…=Instalando ClevoTune {0}: reiniciando…
 Last check: {0}=Última comprobación: {0}
 Update available: {0}=Actualización disponible: {0}
 Update {0} has no file for this edition; use the release page=La actualización {0} no tiene archivo para esta edición; usa la página de la versión
-Update: the release has no checksum; size and file type were checked=Actualización: la versión no tiene suma de comprobación; se verificaron el tamaño y el tipo de archivo
+the release has no checksum, so the update was not installed=la versión no tiene suma de comprobación, por lo que no se instaló la actualización
+the download address is not an official ClevoTune release=la dirección de descarga no es una versión oficial de ClevoTune
 administrator rights are needed to update=se necesitan derechos de administrador para actualizar
 checksum mismatch: the download is damaged or was changed=la suma de comprobación no coincide: la descarga está dañada o fue modificada
 download size mismatch ({0} of {1} bytes)=tamaño de descarga incorrecto ({0} de {1} bytes)

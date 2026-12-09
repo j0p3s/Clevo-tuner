@@ -15,7 +15,7 @@ exit /b
 # https://github.com/j0p3s/Clevo-tuner
 $ErrorActionPreference = 'Stop'
 $AppName    = 'ClevoTune'
-$AppVersion = '1.8.0'
+$AppVersion = '1.8.1'
 
 $Self = $env:CT_SELF
 if (-not $Self) { $Self = $PSCommandPath }
@@ -323,7 +323,8 @@ Installing ClevoTune {0}: restarting…	A instalar o ClevoTune {0}: a reiniciar�
 Last check: {0}	Última verificação: {0}	Dernière vérification : {0}	Última comprobación: {0}	Letzte Prüfung: {0}	Ultimo controllo: {0}
 Update available: {0}	Atualização disponível: {0}	Mise à jour disponible : {0}	Actualización disponible: {0}	Update verfügbar: {0}	Aggiornamento disponibile: {0}
 Update {0} has no file for this edition; use the release page	A atualização {0} não tem ficheiro para esta edição; usa a página da versão	La mise à jour {0} n'a pas de fichier pour cette édition ; utilisez la page de la version	La actualización {0} no tiene archivo para esta edición; usa la página de la versión	Update {0} hat keine Datei für diese Edition; bitte die Release-Seite verwenden	L'aggiornamento {0} non ha un file per questa edizione; usa la pagina della release
-Update: the release has no checksum; size and file type were checked	Atualização: a versão não tem checksum; foram verificados o tamanho e o tipo de ficheiro	Mise à jour : la version n'a pas de somme de contrôle ; taille et type de fichier vérifiés	Actualización: la versión no tiene suma de comprobación; se verificaron el tamaño y el tipo de archivo	Update: Das Release hat keine Prüfsumme; Größe und Dateityp wurden geprüft	Aggiornamento: la release non ha checksum; dimensione e tipo di file verificati
+the release has no checksum, so the update was not installed	a versão não tem checksum, por isso a atualização não foi instalada	la version n'a pas de somme de contrôle, la mise à jour n'a donc pas été installée	la versión no tiene suma de comprobación, por lo que no se instaló la actualización	Das Release hat keine Prüfsumme, daher wurde das Update nicht installiert	la release non ha checksum, quindi l'aggiornamento non è stato installato
+the download address is not an official ClevoTune release	o endereço de transferência não é uma versão oficial do ClevoTune	l'adresse de téléchargement n'est pas une version officielle de ClevoTune	la dirección de descarga no es una versión oficial de ClevoTune	Die Download-Adresse ist kein offizielles ClevoTune-Release	l'indirizzo di download non è una release ufficiale di ClevoTune
 administrator rights are needed to update	são necessários direitos de administrador para atualizar	des droits administrateur sont nécessaires pour mettre à jour	se necesitan derechos de administrador para actualizar	für das Update sind Administratorrechte nötig	servono i diritti di amministratore per aggiornare
 checksum mismatch: the download is damaged or was changed	checksum diferente: a transferência está danificada ou foi alterada	somme de contrôle différente : le téléchargement est endommagé ou a été modifié	la suma de comprobación no coincide: la descarga está dañada o fue modificada	Prüfsumme stimmt nicht: Der Download ist beschädigt oder wurde verändert	checksum non corrispondente: il download è danneggiato o modificato
 download size mismatch ({0} of {1} bytes)	tamanho da transferência incorreto ({0} de {1} bytes)	taille de téléchargement incorrecte ({0} sur {1} octets)	tamaño de descarga incorrecto ({0} de {1} bytes)	Downloadgröße stimmt nicht ({0} von {1} Bytes)	dimensione del download errata ({0} di {1} byte)
@@ -4523,18 +4524,19 @@ function Install-AppUpdate($rel) {
     $newLeaf = $(if ($leaf.Contains($AppVersion)) { $leaf.Replace($AppVersion, $newVer) } else { $leaf })
     $final = Join-Path $SelfDir $newLeaf
     $tmp = $final + '.download'
+    $url = [string]$a.browser_download_url
+    if ($url -notmatch ('^https://github\.com/' + [regex]::Escape($UpdateRepo) + '/releases/download/')) { throw (T 'the download address is not an official ClevoTune release') }
     Show-Splash ((T 'Downloading ClevoTune {0}…') -f $rel.Tag)
     try {
         if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force }
-        Invoke-Download ([string]$a.browser_download_url) $tmp
+        Invoke-Download $url $tmp
         $len = (Get-Item -LiteralPath $tmp).Length
         if ($len -ne [long]$a.size) { throw ((T 'download size mismatch ({0} of {1} bytes)') -f $len, $a.size) }
         $digest = [string]$a.digest
-        if ($digest -match '^sha256:([0-9a-fA-F]{64})$') {
-            $want = $Matches[1]
-            $got = (Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash
-            if ($got -ne $want.ToUpperInvariant()) { throw (T 'checksum mismatch: the download is damaged or was changed') }
-        } else { Log (T 'Update: the release has no checksum; size and file type were checked') }
+        if ($digest -notmatch '^sha256:([0-9a-fA-F]{64})$') { throw (T 'the release has no checksum, so the update was not installed') }
+        $want = $Matches[1].ToUpperInvariant()
+        $got = (Get-FileHash -LiteralPath $tmp -Algorithm SHA256).Hash
+        if ($got -ne $want) { throw (T 'checksum mismatch: the download is damaged or was changed') }
         $head = New-Object byte[] 4
         $fs = [IO.File]::OpenRead($tmp); try { [void]$fs.Read($head, 0, 4) } finally { $fs.Dispose() }
         $isExe = ($head[0] -eq 0x4D -and $head[1] -eq 0x5A)
@@ -4551,14 +4553,17 @@ function Install-AppUpdate($rel) {
     $helper = Join-Path $CacheDir ('update-' + [guid]::NewGuid().ToString('N') + '.ps1')
     $script = @"
 `$ErrorActionPreference = 'Continue'
-`$old = $(& $q $Self); `$tmp = $(& $q $tmp); `$final = $(& $q $final); `$startArgs = $(& $q $startArgs)
+`$old = $(& $q $Self); `$tmp = $(& $q $tmp); `$final = $(& $q $final); `$want = $(& $q $want); `$startArgs = $(& $q $startArgs)
 `$log = $(& $q $LogPath)
 function Note([string]`$m) { try { Add-Content -LiteralPath `$log -Value ((Get-Date).ToString('yyyy-MM-dd HH:mm:ss') + '  Update: ' + `$m) -Encoding UTF8 } catch { } }
 foreach (`$id in @($pids)) { try { [void](Get-Process -Id `$id -ErrorAction Stop).WaitForExit(90000) } catch { } }
 Start-Sleep -Milliseconds 700
+`$hashOk = `$false
+try { `$hashOk = ((Get-FileHash -LiteralPath `$tmp -Algorithm SHA256 -ErrorAction Stop).Hash -ieq `$want) } catch { }
+if (-not `$hashOk) { Note 'the downloaded file no longer matches its checksum; update cancelled' }
 `$bak = `$old + '.old'
 `$ok = `$false
-for (`$i = 0; `$i -lt 30 -and -not `$ok; `$i++) {
+for (`$i = 0; `$i -lt 30 -and -not `$ok -and `$hashOk; `$i++) {
     try {
         if (`$old -ieq `$final -and (Test-Path -LiteralPath `$old)) { Move-Item -LiteralPath `$old -Destination `$bak -Force -ErrorAction Stop }
         Move-Item -LiteralPath `$tmp -Destination `$final -Force -ErrorAction Stop
