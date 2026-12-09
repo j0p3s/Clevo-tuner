@@ -277,6 +277,7 @@ Every polling interval ClevoTune:
 1. reads the CPU temperature (MSR), GPU temperature and load (NVML), CPU load (performance counters) and each fan's duty, RPM and EC temperature
 2. for each fan in **Curve** mode, takes the selected input, applies load smoothing (load inputs only) and hysteresis, then reads the target % from the curve by linear interpolation. Below the first point it uses the first value; above the last point it uses the last value.
 3. applies the safety temperature: 100% if the CPU or GPU is at or above it
+   - below that, from 80 °C on no fan stays under 40%, even if a curve point or the fixed value is lower
 4. limits how fast the fan can slow down (ramp-down)
 5. writes the duty to the EC when it changes, and at least every 3 seconds so the EC does not drift back
 
@@ -284,6 +285,8 @@ Every polling interval ClevoTune:
 
 - If the CPU temperature can't be read from the MSR, the EC's own CPU temperature is used.
 - If a fan's curve input becomes unavailable, that fan is returned to EC automatic mode until the reading comes back.
+- If a fan reads 0 RPM for 10 seconds while the EC drives it at 30% or more, the log shows a warning (the fan may be stuck or unplugged). ClevoTune does not act on it.
+- If returning a fan to the EC fails, the fan stays marked as forced and the release is retried every second until the EC answers.
 - In either Curve or Fixed mode, losing that fan's CPU/GPU temperature feedback (including the EC fallback) returns it to EC automatic control. If another available temperature detects overheating, the 100% safety override takes priority.
 
 **When the app closes**
