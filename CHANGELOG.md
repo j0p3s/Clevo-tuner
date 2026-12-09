@@ -2,6 +2,12 @@
 
 All notable changes to ClevoTune. Versions follow [Semantic Versioning](https://semver.org/).
 
+## v1.8.1
+- **Updater hardening** (found in a security audit of the self-updater, no change to fan control):
+  - A release without a SHA-256 checksum is now refused. Before, the update installed anyway and only logged a note.
+  - The download address must be an official `github.com/j0p3s/Clevo-tuner/releases/download/` link.
+  - The downloaded file is checked against its checksum again right before it replaces the program file, so a file swapped while ClevoTune was closing is not installed. On a mismatch the previous version restarts.
+
 ## v1.8.0
 - **Auto updater** in Settings → ClevoTune updates. It checks this project's GitHub releases, shows the installed and the latest version, and installs an update with one click: the download is checked against the release's SHA-256 checksum, size and file type, the new version replaces the current file (a versioned file name such as `ClevoTune.v1.8.0.exe` is renamed to the new version), and ClevoTune restarts in the same mode (window or tray). If the file cannot be replaced, the previous version restarts instead. During the restart the fans run on the EC for a few seconds.
 - **Check for updates on launch** (tick box, on by default): checks shortly after start and every 12 hours while running, and shows a tray notification once per new version.
